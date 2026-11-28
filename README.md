@@ -366,3 +366,8 @@ The CPAL is the Mozilla Public License 1.1 with two additions:
 
 - **Network use:** letting other people use a modified version over a network counts as distribution, so you
   must make your source code available.
+
+## Contributors
+
+- [Blaine Bouvier (@WebWalker3D)](https://github.com/WebWalker3D)
+- [Keath Mueller (@KiloMusician)](https://github.com/KiloMusician) — [PR(1)](https://github.com/WebWalker3D/Lean-Context/pull/1), [PR(2)](https://github.com/WebWalker3D/Lean-Context/pull/2)
