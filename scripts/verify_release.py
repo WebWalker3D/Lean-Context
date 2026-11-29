@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tarfile
 import tomllib
 import venv
 import zipfile
@@ -41,7 +42,8 @@ def main():
     wheel = wheels[0]
     pyz = dist / 'leancontext.pyz'
     bundle = dist / f'LeanContext-{VERSION}.zip'
-    files = [wheel, pyz, bundle]
+    sdist = dist / f'leancontext-{VERSION}.tar.gz'
+    files = [wheel, pyz, bundle] + ([sdist] if sdist.is_file() else [])
     verify_manifest([f.name for f in files], lambda name: (dist / name).read_bytes(),
                     (dist / 'SHA256SUMS-release.txt').read_bytes())
     source = {p.relative_to(ROOT).as_posix(): p.read_bytes()
@@ -52,6 +54,18 @@ def main():
             require(actual == set(source), f'Source module set differs in {path.name}')
             for name, content in source.items():
                 require(z.read(name) == content, f'Package source differs in {path.name}: {name}')
+    if sdist.is_file():
+        prefix=f'leancontext-{VERSION}/'
+        with tarfile.open(sdist,'r:gz') as tar:
+            members=tar.getmembers()
+            require(all(m.name==prefix.rstrip('/') or m.name.startswith(prefix) for m in members),'Unexpected sdist prefix')
+            require(all(m.isfile() or m.isdir() for m in members),'Unexpected special sdist member')
+            actual={m.name[len(prefix):]:m for m in members
+                    if m.isfile() and m.name.startswith(prefix+'leancontext/') and m.name.endswith('.py')}
+            require(set(actual)==set(source),'Source module set differs in sdist')
+            for name,content in source.items():
+                stream=tar.extractfile(actual[name])
+                require(stream is not None and stream.read()==content,f'Source differs in sdist: {name}')
     with zipfile.ZipFile(bundle) as z:
         prefix = f'leancontext-{VERSION}/'
         require(all(name.startswith(prefix) for name in z.namelist()), 'Unexpected bundle prefix')
@@ -73,7 +87,7 @@ def main():
             version = subprocess.check_output(launcher + ['--version'], text=True, cwd=root, env=env)
             require(VERSION in version, 'Incorrect packaged version')
             subprocess.run(launcher + ['doctor', '--canary'], check=True, cwd=root, env=env)
-    print(f'Verified wheel, zipapp, bundle, checksums and isolated startup for {VERSION}')
+    print(f'Verified wheel, zipapp, bundle, optional sdist, checksums and isolated startup for {VERSION}')
 
 
 if __name__ == '__main__':

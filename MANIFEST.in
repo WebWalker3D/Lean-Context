@@ -1,0 +1,8 @@
+include README.md CHANGELOG.md LICENSE PROGRESS.md leancontext_launcher.py pyproject.toml
+graft leancontext
+graft docs
+graft benchmarks
+graft integrations
+graft scripts
+graft tests
+global-exclude *.py[cod] __pycache__ .DS_Store

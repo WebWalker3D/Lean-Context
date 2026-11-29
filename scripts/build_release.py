@@ -42,7 +42,7 @@ def main():
                     dest=staging/source.relative_to(ROOT)
                     dest.parent.mkdir(parents=True,exist_ok=True)
                     shutil.copy2(source,dest)
-        for name in ('pyproject.toml','README.md','LICENSE','CHANGELOG.md','PROGRESS.md','leancontext_launcher.py'):
+        for name in ('pyproject.toml','MANIFEST.in','README.md','LICENSE','CHANGELOG.md','PROGRESS.md','leancontext_launcher.py'):
             shutil.copy2(ROOT/name,staging/name)
         for wheel in output.glob(f'leancontext-{VERSION}-*.whl'):
             dest=staging/'wheels'/wheel.name
@@ -60,6 +60,9 @@ def main():
                     z.write(f,f'{prefix}/{f.relative_to(staging).as_posix()}')
         shutil.copy2(staging/'leancontext.pyz',output/'leancontext.pyz')
     outer = [archive, output/'leancontext.pyz', *sorted(output.glob(f'leancontext-{VERSION}-*.whl'))]
+    sdist=output/f'leancontext-{VERSION}.tar.gz'
+    if sdist.is_file():
+        outer.append(sdist)
     (output/'SHA256SUMS-release.txt').write_text(
         ''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n' for f in outer),
         encoding='utf-8')

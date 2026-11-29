@@ -1,5 +1,10 @@
 # LeanContext progress
 
+## 0.5.0
+
+Unified project optimization, automatic baseline history, managed sessions, dashboard, local adoption checks and explicit storage lifecycle. Authenticated frontier-model CLI benchmarking is reserved for v0.5.1. See [operating guide](docs/UNIFIED_OPTIMIZATION.md) and [release notes](docs/RELEASE_0.5.0.md).
+
+
 ## 0.4.0
 
 Combined v0.3/v0.4 development work, including PR #2. See [changelog](CHANGELOG.md), [release notes](docs/RELEASE_0.4.0.md), and [qualification](docs/RELEASE.md). The sections below retain historical records.

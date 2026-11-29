@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Connect conservative, balanced and aggressive project profiles to CLI, runner, batch and MCP.
+- Automatically select the last qualified matching direct pytest baseline; keep full raw evidence and explicit absence semantics.
+- Add managed sessions, context-epoch reset, session-scoped batches, and acknowledged differential evidence reuse.
+- Fix Claude hook project and host-session attribution; apply eligible profile budgets without assuming complete host capture.
+- Add human-readable dashboard and full local doctor with observed adoption indicators.
+- Add disk reporting, configurable advisory limits, retention previews, active-session maintenance protection, index/baseline cleanup and verified immutable event packs.
+- Add isolated install guidance, source distributions, package metadata and an opt-in verified-release PyPI workflow.
+- Frontier-model CLI qualification and authenticated comparisons are reserved for 0.5.1. No new provider measurements are claimed.
+
 ## 0.4.0 — 2026-11-29
 
 This release incorporates the v0.3 development work and the v0.4 session optimization work into one published version.

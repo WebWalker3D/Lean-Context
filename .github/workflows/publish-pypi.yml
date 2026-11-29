@@ -1,0 +1,65 @@
+name: Publish verified GitHub release to PyPI
+
+# Separate explicit maintainer operation; no publication on push or PR.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published stable release tag (for example v0.5.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify requested tag format
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Retrieve and verify exact release distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > release.json
+          python -c 'import json, os, tomllib; r=json.load(open("release.json")); v=tomllib.load(open("pyproject.toml","rb"))["project"]["version"]; assert not r["isDraft"] and not r["isPrerelease"] and r["tagName"]==os.environ["RELEASE_TAG"]=="v"+v'
+          gh release download "$RELEASE_TAG" --dir dist --pattern '*.whl' --pattern '*.tar.gz' --pattern 'LeanContext-*.zip' --pattern 'leancontext.pyz' --pattern 'SHA256SUMS-release.txt'
+          python scripts/verify_release.py
+          mkdir pypi-dist
+          cp dist/*.whl dist/leancontext-*.tar.gz pypi-dist/
+          python -m pip install twine
+          python -m twine check pypi-dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pypi-distributions
+          path: pypi-dist/*
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

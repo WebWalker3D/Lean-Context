@@ -7,7 +7,10 @@ and Claude Code. It captures verbose command output once, compresses diagnostics
 without losing recoverability, avoids repeatedly sending unchanged evidence, and
 retrieves relevant source instead of entire files or repositories.
 
-**v0.4.0** combines the v0.3 and v0.4 development work, including contributor
+**v0.5.0** connects the optimization engines introduced in v0.4.0: project profiles,
+automatic comparable pytest baselines, explicit managed sessions, local dashboard,
+and coordinated evidence storage. Frontier-model CLI benchmarks are reserved for
+v0.5.1. The v0.4.0 history includes contributor
 [PR #2](https://github.com/WebWalker3D/Lean-Context/pull/2).
 
 - Zero model requests and zero third-party Python runtime dependencies by default.
@@ -24,7 +27,7 @@ whole-session provider-token savings have not been independently established.
 
 ## Install
 
-Download the [v0.4.0 release](https://github.com/WebWalker3D/Lean-Context/releases/tag/v0.4.0).
+Download the [latest published GitHub release](https://github.com/WebWalker3D/Lean-Context/releases/latest). For v0.5.0 before publication, use the source checkout or verified development CI artifacts.
 Choose the self-contained `leancontext.pyz`, the wheel, or the source bundle.
 Compare downloaded files with `SHA256SUMS-release.txt`; the bundle also includes
 a manifest of its contents.
@@ -34,16 +37,18 @@ a manifest of its contents.
 ```bash
 python3 /absolute/path/leancontext.pyz --version
 python3 /absolute/path/leancontext.pyz doctor --canary
-python3 /absolute/path/leancontext.pyz setup --root /absolute/path/to/project --agent both
+python3 /absolute/path/leancontext.pyz setup --root /absolute/path/to/project --agent both --profile balanced
 ```
 
 **Wheel (in your chosen virtual environment):**
 
 ```bash
-python3 -m pip install --no-deps leancontext-0.4.0-py3-none-any.whl
+python3 -m pip install --no-deps leancontext-0.5.0-py3-none-any.whl
 leancontext --version
-leancontext setup --root /absolute/path/to/project --agent both
+leancontext setup --root /absolute/path/to/project --agent both --profile balanced
 ```
+
+**pipx (isolated CLI):** after verifying the release wheel, run `pipx install /path/to/leancontext-0.5.0-py3-none-any.whl`. The manual PyPI publication workflow requires maintainer configuration; do not assume the package name on PyPI is this project.
 
 **Source checkout:** clone the repository, then run `python -m leancontext`
 from its root, or install it with `python -m pip install .` in a virtual
@@ -65,6 +70,74 @@ remain at its original path; use `upgrade` when switching installations.
 The examples below use the zipapp or the installed `leancontext` command.
 See [integration details](docs/INTEGRATIONS.md) for compatibility and removal.
 
+## Unified optimization (v0.5.0)
+
+Choose an explicit project policy once, then use the ordinary commands:
+
+```bash
+leancontext setup --root . --agent both --profile balanced
+leancontext run -- pytest -v
+leancontext run -- pytest -v
+leancontext context inspect-symbol run_command
+leancontext dashboard
+leancontext doctor --full
+```
+
+| Profile | Behavior |
+| --- | --- |
+| conservative (default) | Preserves v0.4.0 defaults; optimization flags remain explicit |
+| balanced | Adaptive views, small successful output passthrough, indexed symbol inspection and automatic qualified pytest baseline comparisons |
+| aggressive | Balanced behavior plus a 1,000-token soft target for eligible views |
+
+Profiles are stored in `.leancontext/config.json`. Use `leancontext profile`
+to inspect, `leancontext profile conservative` to switch, or
+`--profile conservative` for a single run or context request. Explicit
+`--no-adaptive`, `--no-compare-last`, `--no-plain-small`,
+`--no-progressive` and `--no-indexed` overrides are available where relevant.
+The nearest configured root is found from subdirectories; a wrapped command
+still runs in its actual cwd unless explicitly redirected with `--root` or
+`--cwd`.
+
+Automatic baselines apply only to recognized, fully captured, complete
+pytest inventories and matching direct invocations. Different arguments,
+selection configuration, environment, executable or working directory do
+not share a baseline. A missing record is never declared a passed test.
+Other formats remain available through explicit `--compare-to`.
+
+```bash
+leancontext session start --id coding
+leancontext run --session-id coding -- pytest -v
+leancontext session reset --id coding
+leancontext session end --id coding
+```
+
+Managed sessions resolve their current epoch automatically. Alternatively,
+explicitly set `LEANCONTEXT_SESSION_ID` in the environment shared by the CLI
+and MCP server. No receipt is automatically acknowledged; use
+`--known-ref` (or MCP `known_refs`) only when its actual evidence is still in
+context. Reset the epoch after compaction. Active managed sessions fence
+destructive maintenance; end them only when their evidence no longer needs
+protection.
+
+```bash
+leancontext storage status
+leancontext storage configure --max-mb 1024 --retain-days 30 --index-days 30 --ledger-days 7
+leancontext storage configure --max-mb 1024 --retain-days 30 --apply
+leancontext storage clean --to-limit
+leancontext storage compact
+```
+
+Storage limits are advisory; no automatic evidence deletion occurs.
+Maintenance defaults to preview. Stop idle/unregistered clients and end
+managed sessions before explicitly using `--apply`. Compaction uses verified
+immutable gzip event packs without discarding usage events. Dashboard shows
+capture and source accounting separately, recovery overhead, observed local
+entry points, and storage. Doctor checks local integration, not live
+authenticated adoption.
+
+See the [v0.5.0 operating guide](docs/UNIFIED_OPTIMIZATION.md) for examples,
+scope and maintenance safety.
+
 ## What reduces frontier use
 
 | Capability | What stays outside frontier context | What the agent receives |
@@ -79,6 +152,8 @@ See [integration details](docs/INTEGRATIONS.md) for compatibility and removal.
 | Symbol inspection and index | Repeated discovery and parsing | Ranked exact source, candidate callers/imports/tests, paginated results |
 | Adaptive budgets | Unnecessary generic/success/discovery text | Target-aware output with explicit evidence overruns |
 | Session reporting and A/B harness | Unverified savings claims | Scoped local accounting, observed counters and verifier outcomes |
+| Unified profiles and baselines | Repeated optimization options and manual baseline references | Project policy, qualified prior snapshots and opt-in managed sessions |
+| Local dashboard and storage lifecycle | Unreviewed cache growth and fragmented event logs | Signed payload estimates, adoption evidence, retention previews and verified ledger packs |
 | Optional worker | Bounded discovery/explanation on a configured cheaper model | A short untrusted draft with checked literal evidence quotes |
 | Usage audit | Unsupported guesses about quota or dollar savings | Observed provider counters from explicitly supplied logs |
 
@@ -377,7 +452,7 @@ or model requests are required. Optional explicit session files reuse the
 existing auditor and comparison logic; the ledger and observed provider usage
 are separate measurements, not additive.
 
-The v0.4.0 zipapp and wheel include this command. Use `--session-id` and
+The v0.4.0 and later zipapp and wheel include this command. Use `--session-id` and
 `--epoch` for explicitly scoped local events; untagged activity is not assigned
 retroactively. See [session accounting](docs/SESSION_OPTIMIZATION.md#session-accounting-and-controlled-ab-trials).
 
@@ -468,7 +543,7 @@ backup restoration are documented in
 
 ## Release contents
 
-The release contains the runnable zipapp, wheel, source bundle, unittest suite,
+The release contains the runnable zipapp, wheel, Python source distribution (sdist), source bundle, unittest suite,
 integration instructions, example worker and benchmark configs, reproducible
 benchmarks, and SHA-256 checksums. No third-party implementation
 has been vendored.

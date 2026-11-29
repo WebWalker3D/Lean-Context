@@ -1,8 +1,8 @@
 # Development and release qualification
 
-LeanContext 0.4.0 is the combined v0.3/v0.4 release. Historical v0.2.0
-artifacts and verification evidence remain available at their original tag and
-release. The source tree does not contain stale generated distributions.
+LeanContext 0.5.0 connects the optimization engines from v0.4.0. Historical
+v0.2.0/v0.4.0 artifacts and verification evidence remain available at their
+original tags and releases. The source tree does not contain stale generated distributions.
 
 The GitHub Actions workflow runs the complete unittest suite with the optional
 pytest fixture dependency across Ubuntu, Windows and macOS on Python 3.11,
@@ -14,7 +14,7 @@ Windows descendant-process termination, or authenticated Codex/Claude behavior.
 After all matrix jobs pass, a Linux packaging job builds the wheel and zipapp,
 creates the source distribution and SHA-256 manifests, verifies module byte
 identity and checksums, then exercises the wheel and zipapp from an isolated
-virtual environment. It uploads CI artifacts. For the explicitly designated v0.4.0 release commit on
+virtual environment. It uploads CI artifacts. For the explicitly designated v0.5.0 release commit on
 main, a separate publication job with release-only write access downloads the
 verified artifacts, checks their manifest, and creates the GitHub release.
 
@@ -25,16 +25,31 @@ Qualification of the development heads before promotion:
 
 The final release commit is also subject to the same CI matrix and packaging
 gate. The Linux synthetic repeated-diagnostic benchmark runs in CI and is
-not an authenticated agent test. See [release notes](RELEASE_0.4.0.md).
+not an authenticated agent test. See [v0.5.0 release notes](RELEASE_0.5.0.md).
+Authenticated frontier-model CLI benchmarking is intentionally deferred to v0.5.1.
 
 Local reproduction:
 
     python -m pip install "pytest>=9,<10" build
     python -m unittest discover -v
-    python -m build --wheel
+    python -m build
     python scripts/build_release.py
     python scripts/verify_release.py
 
 The build derives its version from pyproject.toml and rejects a mismatch with
 the package version. Use a clean dist/ for release builds. Do not treat
 historical benchmark or VERIFICATION.json evidence as a new release's results.
+
+## Optional PyPI publication
+
+The GitHub release does not automatically publish to PyPI. After confirming
+ownership/availability of the project name on PyPI, configure a Trusted
+Publisher with owner `WebWalker3D`, repository `Lean-Context`, workflow
+`publish-pypi.yml`, and GitHub environment `pypi`. Restrict that environment to
+approved maintainers and the main branch. Run the workflow manually from main
+with the published stable release tag. It downloads the exact release assets,
+verifies checksums, module identity, isolated startup and package metadata,
+then publishes only the wheel and sdist using PyPI OIDC in a separate job.
+No API token or automatic publication is configured.
+
+See [PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/).
