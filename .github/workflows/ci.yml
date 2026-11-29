@@ -69,3 +69,37 @@ jobs:
             dist/leancontext.pyz
             dist/SHA256SUMS-release.txt
           if-no-files-found: error
+
+  publish-v0-4-0:
+    # Explicit one-release promotion; never publish from a development or PR build.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.0')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: leancontext-distributions-${{ github.sha }}
+          path: dist
+      - name: Publish verified v0.4.0 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          grep -Fxq 'version = "0.4.0"' pyproject.toml
+          (cd dist && sha256sum --check SHA256SUMS-release.txt)
+          gh release create v0.4.0 \
+            dist/LeanContext-0.4.0.zip \
+            dist/leancontext-0.4.0-py3-none-any.whl \
+            dist/leancontext.pyz \
+            dist/SHA256SUMS-release.txt \
+            --target "$GITHUB_SHA" \
+            --title "LeanContext v0.4.0" \
+            --notes-file docs/RELEASE_0.4.0.md \
+            --latest

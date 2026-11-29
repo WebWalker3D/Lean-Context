@@ -1,6 +1,6 @@
-# Session optimization (development)
+# Session optimization (LeanContext 0.4.0)
 
-LeanContext 0.4.0.dev0 extends the green 0.3 development line. These are
+LeanContext 0.4.0 includes the v0.3 development work and session-level optimizations. These are
 opt-in tools, not automatic agent context management. No new runtime
 dependency, service, model call, permission change, or global setting is
 required by the default path.
@@ -157,7 +157,7 @@ The verifier must be independent; merely running tests modified by the
 agent does not establish correctness. Pass rate, observed total tokens and
 tokens per correct solution are reported separately. Missing counters are
 null, not zero. Worktree fixture tests use a local synthetic agent; no
-authenticated model A/B has been performed to qualify this development work.
+authenticated model A/B has been performed to qualify this release.
 
 Run the deterministic local repeated-diagnostics demonstration with
 python -m benchmarks.session. Its results are payload measurements on a

@@ -1,5 +1,9 @@
 # LeanContext progress
 
+## 0.4.0
+
+Combined v0.3/v0.4 development work, including PR #2. See [changelog](CHANGELOG.md), [release notes](docs/RELEASE_0.4.0.md), and [qualification](docs/RELEASE.md). The sections below retain historical records.
+
 ## 0.2.0 semantic diagnostics
 
 Implemented the user's five requested changes: failure indexing, conservative

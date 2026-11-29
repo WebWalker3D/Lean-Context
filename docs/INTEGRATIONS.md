@@ -212,7 +212,7 @@ reasoning, further retrieval, retries, and task correctness. Use the session aud
 and controlled comparison protocol described in [RESEARCH.md](RESEARCH.md).
 
 
-## Development integration lifecycle
+## Integration lifecycle (v0.4.0)
 
 From current source or a newly built package, use:
 

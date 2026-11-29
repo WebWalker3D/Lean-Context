@@ -1,4 +1,4 @@
-# Semantic diagnostics in LeanContext 0.2.0
+# Semantic diagnostics in LeanContext
 
 LeanContext now selects a compression strategy based on the output structure and
 the command's intent. It does this locally with Python's standard library. No
@@ -196,7 +196,7 @@ payload reductions. These do not measure whole-agent task success, provider
 quotas, billing, or end-to-end latency.
 
 
-## Development: structured terminal adapters and progressive retrieval
+## Structured terminal adapters and progressive retrieval (v0.4.0)
 
 Auto mode can additionally recognize command-qualified displayed diagnostic
 records from Jest/Vitest/Playwright, Cargo and Go tests, Ruff and ESLint,

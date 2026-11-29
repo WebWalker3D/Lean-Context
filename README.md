@@ -1,101 +1,69 @@
 # LeanContext
 
-**Spend frontier-model context on decisions and relevant evidence.** LeanContext
-is a local command tool and read-only MCP server for Codex and Claude Code. It
-captures verbose output once, returns an adaptive diagnostic view, keeps the
-original bytes available for retrieval, and supplies exact source ranges.
+**Spend frontier-model context on decisions and relevant evidence.**
 
-It also includes project installers, an optional Claude Bash-result hook, a
-bounded cheaper-model worker, and an auditor for actual agent session usage.
-Default operation makes **zero model requests** and needs **no API key, GPU,
-database, service, or third-party Python dependency**.
+LeanContext is a deterministic, local context-optimization toolkit for Codex
+and Claude Code. It captures verbose command output once, compresses diagnostics
+without losing recoverability, avoids repeatedly sending unchanged evidence, and
+retrieves relevant source instead of entire files or repositories.
 
-**Requirements:** Python 3.11+. Developed and tested on Linux. The explicit
-command runner is intended for noninteractive foreground commands; Windows
-process-tree and Git pipe behavior have not been qualified. WSL/Linux is the
-recommended environment for this release.
+**v0.4.0** combines the v0.3 and v0.4 development work, including contributor
+[PR #2](https://github.com/WebWalker3D/Lean-Context/pull/2).
 
-**New in 0.2.0:** semantic diagnostic compression preserves every identified
-pytest failure, groups matching exception/traceback signatures, and returns a
-whole captured representative per group. Batch recall retrieves several failure
-details at once. If mandatory evidence exceeds the character target, the report
-says so and keeps it. See [semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md).
+- Zero model requests and zero third-party Python runtime dependencies by default.
+- Exact captured stdout/stderr and recoverable diagnostic evidence.
+- No global permission changes, model swaps, or telemetry.
+- Python 3.11–3.14; Linux, Windows and macOS CI.
+- Opt-in differential reports, acknowledged session evidence reuse, incremental
+  symbol indexing, adaptive budgets and controlled agent benchmarks.
 
-## Session optimization development branch (0.4.0.dev0)
+The runner is intended for noninteractive foreground commands. Native Windows
+descendant-process termination is not yet qualified; use WSL/Linux for workloads
+that require process-group termination. Authenticated Codex/Claude behavior and
+whole-session provider-token savings have not been independently established.
 
-The development branch extends 0.3 with explicit differential diagnostics,
-acknowledged session evidence reuse, paged symbol inspection, an incremental
-local index, adaptive token targets and a paired benchmark harness. All are
-opt-in; the default command path still preserves complete recognized evidence.
+## Install
 
-```bash
-python -m leancontext run --compare-to PRIOR_DIAGNOSTIC_REF -- pytest -v
-python -m leancontext context inspect-symbol run_command --indexed
-python -m leancontext run --adaptive --token-budget 1000 -- npm test
-python -m leancontext report --session-id my-session
-python -m leancontext benchmark manifest.json --output /tmp/leancontext-trials
-```
+Download the [v0.4.0 release](https://github.com/WebWalker3D/Lean-Context/releases/tag/v0.4.0).
+Choose the self-contained `leancontext.pyz`, the wheel, or the source bundle.
+Compare downloaded files with `SHA256SUMS-release.txt`; the bundle also includes
+a manifest of its contents.
 
-The last command plans only; `--apply` executes trusted manifest commands
-and may incur agent charges. See [session optimization](docs/SESSION_OPTIMIZATION.md)
-for exact usage, evidence safety, index scope, token-count definitions and
-benchmark limitations. The existing published distributions are unchanged.
-
-## Prior development work (0.3.0.dev0)
-
-The unreleased source adds structured test/lint/log diagnostics, opt-in
-progressive representative retrieval, local usage reports, `--plain-small`,
-project health checks, and safe upgrade/uninstall. Run these from source
-(`python -m leancontext`) or a newly built distribution; the checked-in
-0.2.0 zipapp/wheel and published releases are unchanged.
+**No-install zipapp:**
 
 ```bash
-python -m leancontext doctor --root /path/to/project --canary
-python -m leancontext run --root /path/to/project --progressive -- npm test
-python -m leancontext upgrade --root /path/to/project --agent both --hooks
-python -m leancontext uninstall --root /path/to/project --agent both --dry-run
+python3 /absolute/path/leancontext.pyz --version
+python3 /absolute/path/leancontext.pyz doctor --canary
+python3 /absolute/path/leancontext.pyz setup --root /absolute/path/to/project --agent both
 ```
 
-Cross-platform CI and distribution verification are defined for development
-builds; native Windows process-tree termination remains unqualified. See
-[semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md),
-[integration lifecycle](docs/INTEGRATIONS.md), and [release engineering](docs/RELEASE.md).
-
-## Quick start
-
-Download `LeanContext-0.2.0.zip` from the
-[Releases page](https://github.com/WebWalker3D/Lean-Context/releases) (or clone
-this repository; `leancontext.pyz` is checked in) and verify it with
-`sha256sum -c SHA256SUMS`. Extract the release archive into a location you will keep. The runnable
-`leancontext.pyz` is self-contained; do not move it after registering it without
-rerunning setup.
+**Wheel (in your chosen virtual environment):**
 
 ```bash
-python3 leancontext.pyz doctor
-python3 leancontext.pyz setup --root /absolute/path/to/your/project --agent both
+python3 -m pip install --no-deps leancontext-0.4.0-py3-none-any.whl
+leancontext --version
+leancontext setup --root /absolute/path/to/project --agent both
 ```
 
-Use `--agent codex` or `--agent claude` for one host. Add `--dry-run` to inspect the
-exact proposed files before writing them. The installer preserves other settings,
-creates private backups, and only edits the selected project. Restart the coding
-agent inside that project and inspect `/mcp`; honor the host's project trust and
-MCP prompts.
+**Source checkout:** clone the repository, then run `python -m leancontext`
+from its root, or install it with `python -m pip install .` in a virtual
+environment. Generated distributions are published with releases rather than
+checked into the source tree. See [release engineering](docs/RELEASE.md) for
+local build and verification commands.
 
-That installs:
+Use `--agent codex` or `--agent claude` for one host. Add `--dry-run` to inspect
+the proposed changes first. The installer preserves unrelated settings and
+creates private backups. Restart the agent inside the project and review its
+MCP/trust prompts.
 
-- Codex: a project `.codex/config.toml` MCP entry and a short `AGENTS.md` block.
-- Claude Code: a project `.mcp.json` MCP entry and a short `CLAUDE.md` block.
-- No global model settings, permission grants, or automatic model switches.
+The setup adds a project-scoped MCP entry and managed instructions:
+`.codex/config.toml` plus `AGENTS.md` for Codex; `.mcp.json` plus `CLAUDE.md`
+for Claude. Adoption is instruction-driven, not universal interception.
+The optional Claude hook is a separate opt-in. The registered launcher must
+remain at its original path; use `upgrade` when switching installations.
 
-The MCP server offers **one read-only `context` tool**. The managed instructions
-explain when to use it and how to use the native command wrapper. This is
-instruction-driven adoption; it does not force every agent action through a
-universal interception layer. See [integration details](docs/INTEGRATIONS.md).
-
-You can alternatively install the bundled wheel in a virtual environment or use
-`pipx install .` from this source tree. These instructions use the zipapp so
-installation does not require fetching packages. Replace `python3
-/absolute/path/leancontext.pyz` with `leancontext` when using an installed CLI.
+The examples below use the zipapp or the installed `leancontext` command.
+See [integration details](docs/INTEGRATIONS.md) for compatibility and removal.
 
 ## What reduces frontier use
 
@@ -105,6 +73,12 @@ installation does not require fetching packages. Replace `python3
 | Diagnostic grouping | Repeated matching traces and captured logs | All failure identifiers, one whole representative per signature, batch detail recall |
 | Exact source retrieval | Unrelated files and unrelated functions | Literal search matches, actual source lines, symbol locations |
 | Batch checks | Intermediate orchestration and separate round trips | One adaptive result per independent check |
+| Progressive diagnostics | Deferred whole representative blocks | Complete recognized IDs and recoverable representatives |
+| Differential diagnostics | Repeated failure records | Newly observed/changed evidence and explicit absent/pass distinctions |
+| Acknowledged evidence reuse | Exact repeated output and overlapping unchanged source | Verified references to evidence acknowledged for the same session/epoch |
+| Symbol inspection and index | Repeated discovery and parsing | Ranked exact source, candidate callers/imports/tests, paginated results |
+| Adaptive budgets | Unnecessary generic/success/discovery text | Target-aware output with explicit evidence overruns |
+| Session reporting and A/B harness | Unverified savings claims | Scoped local accounting, observed counters and verifier outcomes |
 | Optional worker | Bounded discovery/explanation on a configured cheaper model | A short untrusted draft with checked literal evidence quotes |
 | Usage audit | Unsupported guesses about quota or dollar savings | Observed provider counters from explicitly supplied logs |
 
@@ -113,6 +87,68 @@ RTK, Context Mode, Serena and other tools. This project does not claim they are
 novel. Its implementation emphasizes a small offline distribution, recoverable
 evidence, cautious host integration, and measurements with clear denominators.
 See [research and comparisons](docs/RESEARCH.md).
+
+## Results: what is measured
+
+These are local payload measurements, **not billed-token, quota, or whole-agent
+savings guarantees**.
+
+| Workload | Measured reduction |
+| --- | ---: |
+| 25 failures in three groups + 202 passing tests (initial view, v0.2 evidence) | 88.58% BPE tokens |
+| Same workload, including batch recall | 81.05% BPE tokens |
+| 25 distinct failures + 202 passing tests (full evidence) | 48.64% BPE tokens |
+| 202 successful tests | 98.34% BPE tokens |
+| v0.4 synthetic repeated diagnostic inventory, two complete observations | 47.60% payload bytes |
+| Same v0.4 workload, second observation only (differential view) | 99.28% payload bytes |
+
+For the v0.4 synthetic benchmark, the second full view was 171,696 bytes and
+the differential view was 1,243 bytes. The two-view total went from 358,106 to
+187,653 bytes. The 79 absent records are explicitly **not** counted as fixed;
+920 were unchanged, three changed, zero newly observed and zero explicitly
+observed passing. The benchmark excludes follow-up recall and provider framing.
+
+See [historical release measurements](docs/RESULTS.md), the
+[session benchmark](benchmarks/session.py), and
+[qualification and limitations](docs/RELEASE.md).
+
+## Session optimization
+
+```bash
+leancontext run --compare-to PRIOR_DIAGNOSTIC_REF -- pytest -v
+leancontext diff-diagnostics BEFORE_REF AFTER_REF
+leancontext run --session-id coding --epoch 1 --known-ref RECEIPT -- make test
+leancontext context --session-id coding --epoch 1 --known-ref RECEIPT read src/app.py --start 50 --end 120
+leancontext context inspect-symbol run_command --indexed
+leancontext context index --glob '*.py' --page-files 250
+leancontext run --adaptive --token-budget 1000 -- npm test
+leancontext report --session-id coding --epoch 1
+```
+
+Commands still execute each time. A differential report compares explicit
+observations; a missing failure does not prove a passing test. Evidence
+deduplication requires an acknowledged receipt for the same session and context
+epoch. Reset the epoch after compaction or when prior evidence is uncertain.
+
+Symbol inspection combines exact current source and candidate references in one
+request. The optional content-hash index avoids repeated parser work, not
+all file reads; changed files are reparsed and deleted/ignored paths are excluded.
+Python uses AST analysis, other languages use labeled lexical candidates.
+Explicit discovery is bounded to 50,000 entries with page continuations.
+
+Adaptive budgets and optional named BPE counts (`--encoding o200k_base` or
+`cl100k_base`, requiring the optional metrics extra) preserve required evidence
+and disclose overruns. Default behavior remains conservative and dependency-free.
+
+```bash
+leancontext benchmark manifest.json --output /private/new-results
+```
+
+This produces a plan only. `--apply` explicitly executes trusted commands
+and can incur model charges. Use a pinned untreated commit, consistent agent
+settings, an independent verifier and controlled repetitions. See the
+[example manifest](integrations/benchmark.example.json) and
+[session optimization guide](docs/SESSION_OPTIMIZATION.md).
 
 ## Capture a verbose command
 
@@ -141,9 +177,10 @@ line recall, generic excerpts, and optional worker output retain hard budgets.
 `--strategy generic` explicitly requests the old bounded excerpt with omission
 notices; use `--strategy pytest`, `compiler`, or `source` to override detection.
 
-The budget is characters, **not an estimated token count**. Tokens are measured
-separately with a named tokenizer in the benchmark and with actual counters in
-session audits. Archives preserve separate process streams byte-for-byte;
+The default budget is characters. Opt in to `--adaptive` or `--token-budget`
+for target-aware rendering; use the optional `--encoding` for exact local BPE
+counts with a named tokenizer. Neither estimates nor local BPE counts establish
+billed provider usage. Session audits report recognized provider counters separately. Archives preserve separate process streams byte-for-byte;
 the combined diagnostic view does not promise original interleaving order.
 
 The wrapper remains an ordinary native-shell command. It does not add approval
@@ -311,7 +348,7 @@ replace, or alter any of your models or their memory systems.
 
 ## Measure the right thing
 
-### Local usage report (unreleased source)
+### Local usage report
 
 Run from the updated source tree or an installation built from it:
 
@@ -340,7 +377,9 @@ or model requests are required. Optional explicit session files reuse the
 existing auditor and comparison logic; the ledger and observed provider usage
 are separate measurements, not additive.
 
-The released 0.2.0 zipapp and wheel do not yet contain this command.
+The v0.4.0 zipapp and wheel include this command. Use `--session-id` and
+`--epoch` for explicitly scoped local events; untagged activity is not assigned
+retroactively. See [session accounting](docs/SESSION_OPTIMIZATION.md#session-accounting-and-controlled-ab-trials).
 
 ```bash
 python3 /absolute/path/leancontext.pyz stats --root /path/to/project
@@ -375,6 +414,7 @@ python3 -m unittest discover -v
 python3 -m pip install -r benchmarks/requirements.txt
 python3 benchmarks/run.py --output benchmarks/results-rerun.json
 python3 benchmarks/semantic.py
+python3 -m benchmarks.session
 ```
 
 [Recorded results](benchmarks/results.json) contain real `o200k_base` BPE counts,
@@ -414,14 +454,23 @@ python3 /absolute/path/leancontext.pyz prune --root /path/to/project --days 30 -
 
 The first command is a dry run; the second deletes the selected old archives.
 Deleted references cannot be recovered. Local measurement events remain.
-Installation removal and backup restoration are documented in
+Project-scoped updates and removal preserve unrelated settings:
+
+```bash
+leancontext doctor --root /path/to/project --canary
+leancontext upgrade --root /path/to/project --agent both --dry-run
+leancontext uninstall --root /path/to/project --agent both --dry-run
+```
+
+Review the dry run, then omit `--dry-run` to apply. Installation removal and
+backup restoration are documented in
 [INTEGRATIONS.md](docs/INTEGRATIONS.md#disable-or-remove-the-integration).
 
-## Release contents and license
+## Release contents
 
-The release contains the runnable zipapp, complete Python source, unittest suite,
-integration instructions, example worker config, reproducible benchmark and
-results, wheel when built, and SHA-256 checksums. No third-party implementation
+The release contains the runnable zipapp, wheel, source bundle, unittest suite,
+integration instructions, example worker and benchmark configs, reproducible
+benchmarks, and SHA-256 checksums. No third-party implementation
 has been vendored.
 
 ## License

@@ -6,3 +6,8 @@ build/
 dist/
 .superpowers/
 docs/superpowers/
+
+# Generated release distributions belong in dist/ or GitHub Releases.
+/leancontext.pyz
+/wheels/
+/SHA256SUMS

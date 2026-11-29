@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-11-29
+
+This release incorporates the v0.3 development work and the v0.4 session optimization work into one published version.
 
 - Compare explicit diagnostic snapshots, separating unchanged, changed, newly observed, observed passing and not-observed records; commands still execute once.
 - Add session/epoch evidence receipts, with caller acknowledgement required for exact repeated output and overlapping unchanged source ranges.
