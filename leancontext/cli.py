@@ -94,6 +94,16 @@ def make_parser():
     read.add_argument('--max-chars', type=int, default=6000)
     outline = ops.add_parser('outline')
     outline.add_argument('path')
+    inspect = ops.add_parser('inspect-symbol', help='Rank definitions, candidate callers, imports, references and tests in one request')
+    inspect.add_argument('symbol')
+    inspect.add_argument('--indexed', action='store_true', default=None)
+    index = ops.add_parser('index', help='Refresh a bounded page of the private content-hash symbol index')
+    for paged in (inspect, index):
+        paged.add_argument('--glob', default='*')
+        paged.add_argument('--after')
+        paged.add_argument('--page-files', type=int, default=250)
+        paged.add_argument('--limit', type=int, default=30)
+        paged.add_argument('--max-chars', type=int, default=6000)
     server = sub.add_parser('serve', help='Run the read-only MCP server over stdio')
     _location(server)
     setup = sub.add_parser('setup', help='Configure one project; preserve existing settings and make backups')
@@ -282,8 +292,8 @@ def main(argv=None) -> int:
         if args.action == 'context':
             from .mcp import context_action, render_context
             parameters = {k:v for k,v in vars(args).items()
-                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs') and v is not None}
-            parameters['op'] = args.operation
+                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs','symbol','indexed','after','page_files') and v is not None}
+            parameters['op'] = args.operation.replace('-', '_')
             result = context_action(store,parameters)
             # JSON mode reports the exact rendered evidence too; do not bypass
             # acknowledgement or count an unreturned full result as emitted.

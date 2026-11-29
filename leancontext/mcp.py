@@ -15,9 +15,11 @@ TOOL = {
     'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False},
     'inputSchema': {'type': 'object', 'required': ['op'], 'additionalProperties': False,
         'properties': {
-            'op': {'type': 'string', 'enum': ['files', 'search', 'read', 'outline', 'recall', 'diagnostics', 'recall_many', 'stats', 'diff_diagnostics']},
+            'op': {'type': 'string', 'enum': ['files', 'search', 'read', 'outline', 'recall', 'diagnostics', 'recall_many', 'stats', 'diff_diagnostics', 'inspect_symbol', 'index']},
             'path': {'type': 'string'}, 'query': {'type': 'string'}, 'glob': {'type': 'string'},
             'before_ref': {'type': 'string'}, 'after_ref': {'type': 'string'},
+            'symbol': {'type': 'string'}, 'after': {'type': 'string'},
+            'indexed': {'type': 'boolean'}, 'page_files': {'type': 'integer', 'minimum': 1, 'maximum': 1000},
             'session_id': {'type': 'string'}, 'epoch': {'type': 'string'},
             'known_refs': {'type': 'array', 'maxItems': 32, 'items': {'type': 'string'}},
             'ref': {'type': 'string'}, 'start': {'type': 'integer', 'minimum': 1},
@@ -96,6 +98,14 @@ def context_action(store: Store, args: dict) -> dict:
     if op == 'recall_many':
         return recall_many(store, args.get('ref', ''), selectors=args.get('selectors'),
                            max_chars=max_chars, strategy=args.get('strategy', 'auto'))
+    if op in ('inspect_symbol', 'index'):
+        from .symbols import inspect_symbols
+        if 'indexed' in args and type(args['indexed']) is not bool:
+            raise ValueError('indexed must be a boolean')
+        return inspect_symbols(store, args.get('symbol'), glob=args.get('glob', '*'),
+                               after=args.get('after'), page_files=args.get('page_files', 250),
+                               limit=args.get('limit', 30), max_chars=max_chars,
+                               indexed=args.get('indexed', False), refresh_only=op == 'index')
     from .repository import Repository
     repo = Repository(store.root)
     if op == 'files':
@@ -114,7 +124,7 @@ def render_context(store, arguments, value):
     op = arguments['op']
     scope = validate_scope(arguments.get('session_id'), arguments.get('epoch'), arguments.get('known_refs'))
     extra = {}
-    if op in ('files', 'search', 'read', 'outline'):
+    if op in ('files', 'search', 'read', 'outline', 'inspect_symbol', 'index'):
         baseline = len(returned.encode('utf-8'))
         returned, receipt, response, dedup = context_evidence(store, scope, op, value, returned, max_chars=max_chars)
         if scope:

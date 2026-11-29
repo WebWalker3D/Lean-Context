@@ -244,7 +244,9 @@ class Repository:
                 return True
         return self._ignored(path, rules)
 
-    def _git_inventory(self):
+    def _git_inventory(self, max_entries=None, max_bytes=None):
+        max_entries = MAX_SCAN_FILES if max_entries is None else max_entries
+        max_bytes = MAX_DISCOVERY_BYTES if max_bytes is None else max_bytes
         try:
             process = subprocess.Popen(
                 ["git", "-C", str(self.root), "ls-files", "-z", "--cached",
@@ -299,15 +301,15 @@ class Repository:
                     break
                 # Bound the parser as well as the buffered queue, even if the
                 # last read crosses the limit in the middle of a filename.
-                left = MAX_DISCOVERY_BYTES - received
+                left = max_bytes - received
                 excess = len(chunk) > left
                 chunk = chunk[:left]
                 received += len(chunk)
                 buffer += chunk
                 while b"\0" in buffer:
                     item, buffer = buffer.split(b"\0", 1)
-                    if inventory.enumerated >= MAX_SCAN_FILES:
-                        inventory.limited, inventory.reason = True, "5000-entry discovery limit"
+                    if inventory.enumerated >= max_entries:
+                        inventory.limited, inventory.reason = True, f"{max_entries}-entry discovery limit"
                         done = True
                         break
                     inventory.enumerated += 1
@@ -315,7 +317,7 @@ class Repository:
                         inventory.paths.append(self._relative(os.fsdecode(item)))
                     except ValueError:
                         inventory.excluded["unsafe_path"] += 1
-                if not done and (excess or received >= MAX_DISCOVERY_BYTES):
+                if not done and (excess or received >= max_bytes):
                     inventory.limited, inventory.reason = True, "discovery byte limit"
                     break
             if not inventory.limited:
@@ -333,7 +335,8 @@ class Repository:
                 process.wait()
             reader.join(timeout=0.5)
 
-    def _walk_inventory(self):
+    def _walk_inventory(self, max_entries=None):
+        max_entries = MAX_SCAN_FILES if max_entries is None else max_entries
         inventory = _Inventory()
         pending = [("", [])]
         deadline = time.monotonic() + SCAN_TIMEOUT
@@ -348,8 +351,8 @@ class Repository:
             try:
                 with os.scandir(self.root / relative) as entries:
                     for entry in entries:
-                        if inventory.enumerated >= MAX_SCAN_FILES:
-                            inventory.limited, inventory.reason = True, "5000-entry discovery limit"
+                        if inventory.enumerated >= max_entries:
+                            inventory.limited, inventory.reason = True, f"{max_entries}-entry discovery limit"
                             break
                         if time.monotonic() >= deadline:
                             inventory.limited, inventory.reason = True, "walk discovery timeout"
@@ -381,6 +384,11 @@ class Repository:
     def _inventory(self):
         result = self._git_inventory()
         return result if result is not None else self._walk_inventory()
+
+    def extended_inventory(self):
+        """Explicit bounded larger discovery for paged symbol/index requests."""
+        result = self._git_inventory(max_entries=50000, max_bytes=64*1024*1024)
+        return result if result is not None else self._walk_inventory(max_entries=50000)
 
     @staticmethod
     def _scope(inventory):

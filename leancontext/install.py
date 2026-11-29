@@ -40,7 +40,10 @@ to defer whole traces, never discard the failure index.
 
 Prefer the read-only LeanContext MCP tool for scoped files, search, outlines, and
 exact source ranges. CLI fallback: `{context} files`, `search TEXT`, `outline FILE`,
-or `read FILE --start 1 --end 80`. Start narrow and expand only when needed.
+or `read FILE --start 1 --end 80`. Use `inspect-symbol NAME --indexed` for
+ranked definitions, candidate callers, imports and tests in one request;
+follow page cursors when discovery is partial. Start narrow, read current source
+before editing.
 
 Reduced output labels omissions and retains an artifact reference. Recover the
 existing artifact with `{recall}`; add `--query TEXT` to search it. Never rerun a
