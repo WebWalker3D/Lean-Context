@@ -34,12 +34,16 @@ class View:
     budget_exceeded: bool = False
 
 
+LINE_EXCERPT_MARKER = ' ... [line excerpt] ... '
+LINE_EXCERPT_ALLOWANCE = 30
+
+
 def _short_line(line: str, width: int) -> str:
     if len(line) <= width:
         return line
-    spare = max(0, width - 30)
+    spare = max(0, width - LINE_EXCERPT_ALLOWANCE)
     left = spare * 2 // 3
-    return line[:left] + ' ... [line excerpt] ... ' + line[-(spare-left):]
+    return line[:left] + LINE_EXCERPT_MARKER + line[-(spare-left):]
 
 
 def compact(text: str, *, store: Store, max_chars: int = 6000,
@@ -108,42 +112,58 @@ def _generic_view(text: str, *, store: Store, max_chars: int,
     header = f'[LeanContext excerpt: {len(text)} chars, {len(lines)} lines; original line numbers]\n'
     available = max_chars - len(header) - len(footer) - 95
     width = max(70, min(900, available // 3))
-    rendered = [f'L{i+1}: {_short_line(s, width)}\n' for i, s in enumerate(lines)]
-    selected: set[int] = set()
-    priorities: list[int] = []
+    # Only materialize lines that fit the view. An eager rendered list and
+    # priority list scale with the whole log rather than the response budget.
+    selected: dict[int, str] = {}
     diagnostics = [i for i, s in enumerate(lines) if DIAGNOSTIC.search(s)]
     summaries = [i for i, s in enumerate(lines) if SUMMARY.search(s)]
-    # An ocean of warnings must not crowd out a later fatal error. Alternate
-    # early/late errors so a long failure list doesn't hide the final cause.
     severe = [i for i in diagnostics if SEVERE.search(lines[i])]
-    for left in range((len(severe)+1)//2):
-        priorities.append(severe[left])
-        priorities.append(severe[-1-left])
-    priorities.extend(reversed(summaries))
-    for distance in (1, 2, 3):
-        for i in severe:
-            priorities.extend((i + distance, i - distance))
-    priorities.extend(diagnostics)
-    priorities.extend(range(max(0, len(lines)-8), len(lines)))
-    priorities.extend(range(min(8, len(lines))))
-    # Fill a little context from the beginning only if the informative set is small.
-    priorities.extend(range(min(50, len(lines))))
+
+    def priorities():
+        # Keep the exact early/late error ordering and fallback order.
+        for left in range((len(severe)+1)//2):
+            yield severe[left]
+            yield severe[-1-left]
+        yield from reversed(summaries)
+        for distance in (1, 2, 3):
+            for i in severe:
+                yield i + distance
+                yield i - distance
+        yield from diagnostics
+        yield from range(max(0, len(lines)-8), len(lines))
+        yield from range(min(8, len(lines)))
+        yield from range(min(50, len(lines)))
+
+    def render(i):
+        return f'L{i+1}: {_short_line(lines[i], width)}\n'
+
     spent = 0
-    for i in priorities:
+    excerpt_length = width - LINE_EXCERPT_ALLOWANCE + len(LINE_EXCERPT_MARKER)
+    gap_allowance = 32
+    # Any candidate costs at least a one-digit prefix plus the shortest body.
+    minimum_body_length = min(min(map(len, lines)), excerpt_length)
+    minimum_cost = len('L1: \n') + minimum_body_length + gap_allowance
+    for i in priorities():
+        if available - spent < minimum_cost:
+            break
         if i < 0 or i >= len(lines) or i in selected:
             continue
-        cost = len(rendered[i]) + 32  # conservative space for a gap marker
+        body_length = len(lines[i])
+        if body_length > width:
+            body_length = excerpt_length
+        cost = len(str(i + 1)) + len('L: \n') + body_length + gap_allowance
         if spent + cost <= available:
-            selected.add(i)
+            selected[i] = render(i)
             spent += cost
     if not selected:
-        selected.add(diagnostics[0] if diagnostics else 0)
+        i = diagnostics[0] if diagnostics else 0
+        selected[i] = render(i)
     parts = [header]
     previous = -1
     for i in sorted(selected):
         if i > previous + 1:
             parts.append(f'... {i-previous-1} lines omitted ...\n')
-        parts.append(rendered[i])
+        parts.append(selected[i])
         previous = i
     if previous < len(lines)-1:
         parts.append(f'... {len(lines)-previous-1} lines omitted ...\n')
