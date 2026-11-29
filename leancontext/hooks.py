@@ -61,7 +61,7 @@ def _noisy_command(command: str) -> bool:
 
 
 def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
-                       state_dir: str | Path | None = None) -> dict:
+                       state_dir: str | Path | None = None, root: str | Path | None = None) -> dict:
     """Return a supported result replacement, or {} to preserve host behavior.
 
     The archive is the complete JSON value received here, not a promise that
@@ -97,7 +97,11 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
         # Serialize before writing so malformed/non-JSON input causes no changes.
         raw = json.dumps(payload, ensure_ascii=False, allow_nan=False,
                          separators=(",", ":"))
-        store = Store(cwd, state_dir=state_dir)
+        project = Path(root or cwd).resolve(strict=True)
+        Path(cwd).resolve(strict=True).relative_to(project)
+        from .policy import effective
+        policy = effective(project)
+        store = Store(project, state_dir=state_dir)
         raw_ref = store.save(raw, kind="claude-hook-json", metadata={
             "tool_use_id": payload.get("tool_use_id"),
             "session_id": payload.get("session_id"),
@@ -105,7 +109,8 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
         })
         notice = f"\n[Raw Claude hook JSON: {raw_ref}]\n"
         view = compact(stdout, store=store, max_chars=max_chars - len(notice),
-                       kind="claude-bash-output", metadata={"raw_hook_ref": raw_ref, "command": command})
+                       kind="claude-bash-output", metadata={"raw_hook_ref": raw_ref, "command": command},
+                       progressive=policy['adaptive'])
         if not view.changed:
             return {}
         text = view.text + notice
@@ -115,6 +120,8 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
         replacement["stdout"] = text
         store.record({
             "operation": "claude_hook",
+            "session_id": payload.get("session_id") if isinstance(payload.get("session_id"),str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}",payload["session_id"]) else None,
+            "epoch": None, "origin":"claude_hook", "profile":policy["profile"],
             "command_family": command_family(shlex.split(command)),
             "strategy": view.strategy,
             "capture_complete": None,  # Host may already have truncated its response.

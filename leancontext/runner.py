@@ -42,6 +42,8 @@ class RunResult:
     evidence_deduplicated: bool = False
     comparison: dict | None = None
     token_measurement: dict | None = None
+    profile: str = 'conservative'
+    baseline_ref: str | None = None
 
 
 def _kill_group(process: subprocess.Popen) -> None:
@@ -68,14 +70,24 @@ def _kill_group(process: subprocess.Popen) -> None:
 def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 timeout: float = 120, max_chars: int = 6000,
                 max_output_bytes: int = 64 * 1024 * 1024, strategy: str = 'auto',
-                progressive: bool = False, plain_small: bool = False,
+                progressive: bool | None = None, plain_small: bool | None = None,
                 compare_to: str | None = None, session_id: str | None = None,
                 epoch: str | None = None, known_refs: list[str] | None = None,
-                adaptive: bool = False, token_budget: int | None = None,
-                encoding: str | None = None, env: dict[str,str] | None = None) -> RunResult:
+                adaptive: bool | None = None, token_budget: int | None = None,
+                encoding: str | None = None, env: dict[str,str] | None = None,
+                compare_last: bool | None = None, profile: str | None = None) -> RunResult:
     from .diagnostics import STRATEGIES, analyze, archive_report
     from .evidence import validate_scope, run_evidence, fingerprint
+    from .policy import effective
+    from .sessions import resolve_scope
+    from .baseline import baseline_key, previous_baseline, qualified, save_baseline
+    policy = effective(store.root, profile)
+    session_id, epoch = resolve_scope(store, session_id, epoch, environ=env)
     scope = validate_scope(session_id, epoch, known_refs)
+    adaptive = policy['adaptive'] if adaptive is None else adaptive
+    plain_small = policy['plain_small'] if plain_small is None else plain_small
+    compare_last = policy['compare_last'] if compare_last is None else compare_last
+    token_budget = policy['token_budget'] if token_budget is None else token_budget
     from .budget import TokenBudget
     meter = TokenBudget(token_budget, encoding, adaptive)
     if strategy not in STRATEGIES:
@@ -89,6 +101,8 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     if not 1 <= max_output_bytes <= 1024 * 1024 * 1024:
         raise ValueError('Output cap must be between 1 byte and 1 GiB')
     working = Path(cwd or store.root).resolve()
+    history_key = baseline_key(store,argv,working,env,strategy,session_id) if compare_last else None
+    auto_previous = previous_baseline(store,history_key) if compare_to is None else None
     start = time.monotonic()
     limited = threading.Event()
     lock = threading.Lock()
@@ -181,11 +195,11 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     # command, never cut a semantic report mid-block, and keep raw refs.
     ceiling = max_chars
     cap = meter.char_limit(ceiling, minimum=1200)
-    receipt_reserve = 150 if scope and compare_to is None else 0
+    receipt_reserve = 150 if scope else 0
     def render(limit):
         return compact(body, store=store, max_chars=limit-len(header)-len(footer)-receipt_reserve,
                        kind='command-result', metadata=result_meta, strategy=strategy,
-                       progressive=progressive or adaptive)
+                       progressive=adaptive if progressive is None else progressive)
     view = render(cap)
     preferred = meter.char_limit(ceiling, strategy=view.strategy, exit_code=exit_code, minimum=1200)
     if preferred < cap:
@@ -213,27 +227,43 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
             actual_strategy = 'plain-small'
     comparison = None
     diagnostic_ref = view.diagnostic_ref
-    if compare_to is not None:
-        from .differential import compare_inventory
+    selected_baseline = compare_to or auto_previous
+    history_ref = None
+    if selected_baseline or history_key:
         try:
             current = analyze(body, strategy=strategy, metadata=result_meta)
-            if current is None:
-                raise ValueError('Current output has no recognized diagnostic inventory')
-            comparison = compare_inventory(store, compare_to, diagnostic_ref or raw_ref,
-                                           after_report=current, after_raw_ref=raw_ref,
-                                           max_chars=cap-len(header)-len(footer))
-            diagnostic_ref = comparison['ref']
-            result_text = header + comparison['text'] + footer
-            actual_strategy = 'differential'
+            if (history_key and not (timed_out or limited.is_set()) and qualified(current)
+                    and history_key == baseline_key(store,argv,working,env,strategy,session_id)):
+                history_ref = archive_report(store,current,raw_ref=raw_ref)
+                diagnostic_ref = history_ref
+            if selected_baseline:
+                if current is None or (compare_to is None and not history_ref):
+                    raise ValueError('Current output has no qualified comparable inventory')
+                from .differential import compare_inventory
+                comparison = compare_inventory(store, selected_baseline, diagnostic_ref or raw_ref,
+                                               after_report=current, after_raw_ref=raw_ref,
+                                               max_chars=cap-len(header)-len(footer)-receipt_reserve)
+                diagnostic_ref = comparison['ref']
+                result_text = header + comparison['text'] + footer
+                actual_strategy = 'differential'
         except (ValueError, OSError, TypeError, KeyError, RecursionError):
-            result_text = header + view.text + '\n[Comparison unavailable; full normal view retained.]\n' + footer
+            if selected_baseline:
+                result_text = header + view.text + '\n[Comparison unavailable; normal view retained.]\n' + footer
+        if history_ref:
+            save_baseline(store,history_key,history_ref)
     evidence_receipt = evidence_response = None
     deduplicated = False
-    if scope and not (timed_out or limited.is_set()) and compare_to is None:
-        key = fingerprint([argv, str(working), out_ref, err_ref, exit_code, actual_strategy, view.text, token_budget, encoding, adaptive])
+    if scope and not (timed_out or limited.is_set()):
+        evidence_text = comparison['text'] if comparison else view.text
+        key = fingerprint([argv, str(working), out_ref, err_ref, exit_code, actual_strategy,
+                           evidence_text, token_budget, encoding, adaptive])
+        status_text = header + footer
+        if comparison:
+            status_text += (f'Differential snapshots: before={comparison["before_ref"]} '
+                            f'after={comparison["ref"]}. Counts: {comparison["counts"]}\n')
         try:
             result_text, evidence_receipt, evidence_response, deduplicated = run_evidence(
-                store, scope, key, result_text, status_text=header + footer, max_chars=cap)
+                store, scope, key, result_text, status_text=status_text, max_chars=cap)
         except (OSError, ValueError, TypeError, KeyError, RecursionError):
             # Optional receipt persistence must not turn command success into a failure.
             pass
@@ -244,8 +274,10 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     # This local ledger includes preview/reference overhead and retrieval events.
     store.record({'operation': 'run', 'command_family': command_family(argv),
                   'strategy': actual_strategy, 'capture_complete': not (timed_out or limited.is_set()),
-                  'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, diagnostic_ref, evidence_response],
+                  'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, diagnostic_ref, evidence_response,
+                                    evidence_receipt, history_ref, selected_baseline, *(known_refs or [])],
                   'session_id': session_id, 'epoch': epoch, 'evidence_deduplicated': deduplicated,
+                  'profile':policy['profile'], 'origin':'runner', 'automatic_baseline':bool(auto_previous and comparison),
                   'token_measurement': token_measurement,
                   'original_chars': len(body),
                   'emitted_chars': len(result_text), 'original_bytes': len(stdout)+len(stderr),
@@ -257,20 +289,26 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                      len(body), len(result_text), actual_strategy, diagnostic_ref,
                      view.diagnostic_count, view.group_count, view.inventory_complete,
                      len(result_text) > max_chars, view.deferred_groups, evidence_receipt,
-                     evidence_response, deduplicated, comparison, token_measurement)
+                     evidence_response, deduplicated, comparison, token_measurement, policy['profile'],
+                     selected_baseline if comparison else None)
 
 
 def run_batch(commands: list[list[str]], *, store: Store, jobs: int = 1,
               cwd: str | Path | None = None, timeout: float = 120,
               max_chars: int = 6000, max_output_bytes: int = 64*1024*1024,
-              strategy: str = 'auto', progressive: bool = False, plain_small: bool = False,
-              adaptive: bool = False, token_budget: int | None = None, encoding: str | None = None) -> list[RunResult]:
+              strategy: str = 'auto', progressive: bool | None = None, plain_small: bool | None = None,
+              adaptive: bool | None = None, token_budget: int | None = None, encoding: str | None = None,
+              session_id: str | None = None, epoch: str | None = None,
+              known_refs: list[str] | None = None, compare_last: bool | None = None,
+              profile: str | None = None) -> list[RunResult]:
     if not 1 <= jobs <= 8 or not 1 <= len(commands) <= 16:
         raise ValueError('Use 1–8 workers and 1–16 commands; parallel jobs must be independent')
     def one(command):
         return run_command(command, store=store, cwd=cwd, timeout=timeout,
                            max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy, progressive=progressive, plain_small=plain_small,
-                           adaptive=adaptive, token_budget=token_budget, encoding=encoding)
+                           adaptive=adaptive, token_budget=token_budget, encoding=encoding,
+                           session_id=session_id, epoch=epoch, known_refs=known_refs,
+                           compare_last=compare_last, profile=profile)
     if jobs == 1:
         return [one(c) for c in commands]
     with ThreadPoolExecutor(max_workers=jobs) as pool:

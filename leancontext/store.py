@@ -97,12 +97,14 @@ class Store:
     def info(self, ref: str) -> dict:
         return json.loads(self._path(ref, '.json').read_text(encoding='utf-8'))
 
-    def scoped(self, session_id=None, epoch=None):
+    def scoped(self, session_id=None, epoch=None, *, origin=None):
         """Return an event-labeling view of this store; never mutate shared request state."""
         from .evidence import validate_scope
         scope = validate_scope(session_id, epoch, [])
         result = copy(self)
         result._event_scope = {'session_id':scope[0], 'epoch':scope[1]} if scope else {}
+        if origin:
+            result._event_scope['origin'] = origin
         return result
 
     def record(self, event: dict) -> None:

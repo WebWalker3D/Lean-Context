@@ -88,7 +88,7 @@ class ProjectInstallTests(unittest.TestCase):
         hook = updated["hooks"]["PostToolUse"][-1]
         self.assertEqual(hook["matcher"], "^Bash$")
         self.assertEqual(shlex.split(hook["hooks"][0]["command"]),
-                         self.launcher + ["hook", "claude"])
+                         self.launcher + ["hook", "claude", "--root", str(self.root)])
         updated_mcp = json.loads(mcp.read_text())
         self.assertEqual(updated_mcp["extra"], old_mcp["extra"])
         self.assertEqual(updated_mcp["mcpServers"]["other"], old_mcp["mcpServers"]["other"])
@@ -122,7 +122,7 @@ class ProjectInstallTests(unittest.TestCase):
         settings = json.loads((self.root / ".claude/settings.local.json").read_text())
         self.assertEqual(len(settings["hooks"]["PostToolUse"]), 1)
         self.assertEqual(shlex.split(settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"]),
-                         new_launcher + ["hook", "claude"])
+                         new_launcher + ["hook", "claude", "--root", str(self.root)])
 
     def test_existing_named_codex_server_keeps_unrelated_options(self):
         config = self.root / ".codex/config.toml"

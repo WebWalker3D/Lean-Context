@@ -20,6 +20,7 @@ TOOL = {
             'before_ref': {'type': 'string'}, 'after_ref': {'type': 'string'},
             'symbol': {'type': 'string'}, 'after': {'type': 'string'},
             'indexed': {'type': 'boolean'}, 'page_files': {'type': 'integer', 'minimum': 1, 'maximum': 1000},
+            'profile': {'type':'string','enum':['conservative','balanced','aggressive']},
             'adaptive': {'type': 'boolean'}, 'token_budget': {'type': 'integer', 'minimum': 64, 'maximum': 100000},
             'encoding': {'type': 'string', 'enum': ['o200k_base','cl100k_base']},
             'session_id': {'type': 'string'}, 'epoch': {'type': 'string'},
@@ -60,7 +61,7 @@ def render_result(result: dict, max_chars: int = 6000) -> str:
     return ''.join(lines)+notice
 
 
-def context_action(store: Store, args: dict) -> dict:
+def context_action(store: Store, args: dict, *, origin='mcp') -> dict:
     if not isinstance(args, dict):
         raise ValueError('arguments must be an object')
     unknown = set(args) - set(TOOL['inputSchema']['properties'])
@@ -69,6 +70,8 @@ def context_action(store: Store, args: dict) -> dict:
     op = args.get('op')
     if op not in TOOL['inputSchema']['properties']['op']['enum']:
         raise ValueError('Unsupported read-only operation')
+    from .policy import context_defaults
+    args = context_defaults(store,args)
     for field in ('path', 'query', 'glob', 'ref', 'strategy'):
         if field in args and (not isinstance(args[field], str) or len(args[field]) > 2000):
             raise ValueError(f'{field} must be a bounded string')
@@ -87,7 +90,7 @@ def context_action(store: Store, args: dict) -> dict:
     scope = validate_scope(args.get('session_id'), args.get('epoch'), args.get('known_refs'))
     if scope and op in ('files','search','read','outline','inspect_symbol','index'):
         max_chars = max(512, max_chars-150)
-    store = store.scoped(args.get('session_id'), args.get('epoch'))
+    store = store.scoped(args.get('session_id'), args.get('epoch'),origin=origin)
     if op == 'stats':
         return store.stats()
     if op == 'diff_diagnostics':
@@ -125,7 +128,9 @@ def context_action(store: Store, args: dict) -> dict:
     return repo.outline(args.get('path', ''))
 
 
-def render_context(store, arguments, value):
+def render_context(store, arguments, value, *, origin='mcp'):
+    from .policy import context_defaults
+    arguments = context_defaults(store,arguments)
     from .evidence import validate_scope, context_evidence
     from .budget import TokenBudget
     op = arguments['op']
@@ -150,7 +155,8 @@ def render_context(store, arguments, value):
         store.record({'operation':'context_'+op, 'emitted_chars':len(returned),
                       'emitted_bytes':len(returned.encode('utf-8')), 'baseline_view_bytes':baseline,
                       'session_id':arguments.get('session_id'), 'epoch':arguments.get('epoch'),
-                      'evidence_deduplicated':dedup, 'artifact_refs':[response],
+                      'evidence_deduplicated':dedup, 'artifact_refs':[response,receipt,*(arguments.get('known_refs') or [])],
+                      'origin':origin,
                       'token_measurement':measurement})
     elif meter.active:
         original_returned = returned
@@ -158,7 +164,7 @@ def render_context(store, arguments, value):
         extra['token_measurement'] = measurement
         # The recovery handler already records its payload; account only the
         # extra token-budget notice bytes as another local event, not another recall.
-        store.scoped(arguments.get('session_id'), arguments.get('epoch')).record({
+        store.scoped(arguments.get('session_id'), arguments.get('epoch'),origin=origin).record({
             'operation':'budget_measurement', 'emitted_bytes':max(0,len(returned.encode('utf-8'))-len(original_returned.encode('utf-8'))),
             'token_measurement':measurement})
     return returned, extra

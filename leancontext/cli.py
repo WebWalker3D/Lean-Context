@@ -26,7 +26,7 @@ def _session_options(parser):
 
 
 def _budget_options(parser):
-    parser.add_argument('--adaptive', action='store_true', default=None, help='Choose smaller discovery/success targets; allow progressive whole-block diagnostic recall')
+    parser.add_argument('--adaptive', action=argparse.BooleanOptionalAction, default=None, help='Choose smaller discovery/success targets; allow progressive whole-block diagnostic recall')
     parser.add_argument('--token-budget', type=int, help='Soft returned-text token target; default measurement estimates UTF-8 bytes / 4')
     parser.add_argument('--encoding', choices=['o200k_base','cl100k_base'], help='Optional exact BPE count using installed metrics extra')
 
@@ -34,13 +34,17 @@ def _budget_options(parser):
 def _runner_options(parser):
     _budget_options(parser)
     _location(parser)
+    parser.add_argument('--profile', choices=['conservative','balanced','aggressive'])
+    parser.add_argument('--compare-last', action=argparse.BooleanOptionalAction, default=None, help='Compare last qualified matching pytest run')
+    _session_options(parser)
+    parser.add_argument('--known-ref', action='append', default=[], help='Explicitly acknowledge an evidence receipt still in context')
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--max-chars', type=int, default=6000,
                         help='Returned text target (minimum 1200); semantic diagnostics keep all IDs/whole representative traces even when larger')
     parser.add_argument('--strategy', choices=['auto', 'pytest', 'compiler', 'structured', 'source', 'generic'], default='auto',
                         help='Adaptive output format; generic restores the hard-bounded excerpt')
-    parser.add_argument('--progressive', action='store_true', help='Retain all recognized IDs; defer whole representative blocks that do not fit')
-    parser.add_argument('--plain-small', action='store_true', help='Emit unchanged short successful stdout without wrapper overhead; archive it normally')
+    parser.add_argument('--progressive', action=argparse.BooleanOptionalAction, default=None, help='Retain all recognized IDs; defer whole representative blocks that do not fit')
+    parser.add_argument('--plain-small', action=argparse.BooleanOptionalAction, default=None, help='Emit unchanged short successful stdout without wrapper overhead; archive it normally')
     parser.add_argument('--max-output-mb', type=float, default=64, help='Kill on raw capture cap; report incomplete output')
     parser.add_argument('--json', action='store_true', help='Machine-readable result including usage and archive IDs')
 
@@ -52,9 +56,6 @@ def make_parser():
     run = sub.add_parser('run', help='Capture a verbose command once; keep its exit code and full raw streams')
     _runner_options(run)
     run.add_argument('--compare-to', help='Explicit previous diagnostic snapshot; always executes the new command')
-    run.add_argument('--session-id', help='Opt-in acknowledged evidence scope')
-    run.add_argument('--epoch', help='Context epoch; change after host context compaction')
-    run.add_argument('--known-ref', action='append', default=[], help='Explicitly acknowledge an evidence receipt still in context')
     run.add_argument('argv', nargs=argparse.REMAINDER, help='-- executable arg ...; use bash -lc explicitly for shell syntax')
     batch = sub.add_parser('batch', help='Run a JSON array of argv arrays and return bounded results')
     _runner_options(batch)
@@ -91,6 +92,7 @@ def make_parser():
     context = sub.add_parser('context', help='Read-only exact source retrieval')
     _location(context)
     context.add_argument('--json', action='store_true')
+    context.add_argument('--profile', choices=['conservative','balanced','aggressive'])
     context.add_argument('--session-id')
     context.add_argument('--epoch')
     context.add_argument('--known-ref', action='append', dest='known_refs')
@@ -112,7 +114,7 @@ def make_parser():
     outline.add_argument('path')
     inspect = ops.add_parser('inspect-symbol', help='Rank definitions, candidate callers, imports, references and tests in one request')
     inspect.add_argument('symbol')
-    inspect.add_argument('--indexed', action='store_true', default=None)
+    inspect.add_argument('--indexed', action=argparse.BooleanOptionalAction, default=None)
     index = ops.add_parser('index', help='Refresh a bounded page of the private content-hash symbol index')
     for paged in (inspect, index):
         paged.add_argument('--glob', default='*')
@@ -127,11 +129,13 @@ def make_parser():
     setup.add_argument('--agent', choices=['codex','claude','both'], default='both')
     setup.add_argument('--hooks', action='store_true', help='Opt in to supported successful Claude Bash output filtering')
     setup.add_argument('--dry-run', action='store_true')
+    setup.add_argument('--profile', choices=['conservative','balanced','aggressive'])
     upgrade = sub.add_parser('upgrade', help='Refresh project integration to the current launcher; preserve other settings')
     upgrade.add_argument('--root', type=Path, default=Path.cwd())
     upgrade.add_argument('--agent', choices=['codex','claude','both'], default='both')
     upgrade.add_argument('--hooks', action='store_true', help='Refresh the optional Claude hook too')
     upgrade.add_argument('--dry-run', action='store_true')
+    upgrade.add_argument('--profile', choices=['conservative','balanced','aggressive'])
     uninstall = sub.add_parser('uninstall', help='Remove managed project integration, keep artifacts and backups')
     uninstall.add_argument('--root', type=Path, default=Path.cwd())
     uninstall.add_argument('--agent', choices=['codex','claude','both'], default='both')
@@ -140,6 +144,15 @@ def make_parser():
     hook.add_argument('host', choices=['claude'])
     hook.add_argument('--max-chars', type=int, default=6000)
     hook.add_argument('--state-dir', type=Path)
+    hook.add_argument('--root', type=Path, help='Registered project root, even when Bash cwd is a subdirectory')
+    profile = sub.add_parser('profile', help='Inspect or configure project optimization policy')
+    _location(profile)
+    profile.add_argument('name', nargs='?', choices=['conservative','balanced','aggressive'])
+    profile.add_argument('--dry-run', action='store_true')
+    session = sub.add_parser('session', help='Manage explicit local context epochs and active evidence protection')
+    _location(session)
+    session.add_argument('operation', choices=['start','status','list','reset','end'])
+    session.add_argument('--id', dest='session_id')
     stats = sub.add_parser('stats', help='Local payload accounting; not provider cost or quota')
     _location(stats)
     report = sub.add_parser('report', help='Local net payload savings by command/strategy, plus optional observed session usage')
@@ -222,7 +235,7 @@ def main(argv=None) -> int:
                 raw = sys.stdin.read(8*1024*1024+1)
                 if len(raw)>8*1024*1024:
                     raise ValueError('Hook payload too large')
-                result = handle_claude_hook(json.loads(raw), max_chars=args.max_chars, state_dir=args.state_dir)
+                result = handle_claude_hook(json.loads(raw), max_chars=args.max_chars, state_dir=args.state_dir, root=args.root)
             except Exception:
                 result = {}
             _json(result)
@@ -242,7 +255,7 @@ def main(argv=None) -> int:
             if args.action == 'uninstall':
                 result = uninstall_project(args.root, args.agent, dry_run=args.dry_run)
             else:
-                result = setup_project(args.root, args.agent, _launcher(), hooks=args.hooks, dry_run=args.dry_run)
+                result = setup_project(args.root, args.agent, _launcher(), hooks=args.hooks, dry_run=args.dry_run, profile=args.profile)
             if args.dry_run:
                 _json(result)
             else:
@@ -264,19 +277,30 @@ def main(argv=None) -> int:
             result = benchmark(args.manifest, args.output, _launcher(), apply=args.apply)
             _json(result)
             return 0
+        if args.action == 'profile':
+            from .policy import configure, effective
+            _json(configure(args.root,profile=args.name,dry_run=args.dry_run) if args.name else effective(args.root))
+            return 0
         store = Store(args.root, args.state_dir)
+        if args.action == 'session':
+            from .sessions import change_session
+            _json(change_session(store,args.operation,args.session_id))
+            return 0
         if args.action in ('recall', 'recall-many', 'diagnostics', 'diff-diagnostics'):
-            store = store.scoped(args.session_id, args.epoch)
+            from .sessions import resolve_scope
+            sid, epoch = resolve_scope(store,args.session_id,args.epoch)
+            store = store.scoped(sid,epoch,origin='cli')
         if args.action in ('run', 'batch'):
             from .runner import run_batch, run_command
             kw = {'store':store, 'cwd':args.root, 'timeout':args.timeout,
                   'max_chars':args.max_chars, 'max_output_bytes':int(args.max_output_mb*1024*1024),
                   'strategy':args.strategy, 'progressive':args.progressive, 'plain_small':args.plain_small,
-                  'adaptive':bool(args.adaptive), 'token_budget':args.token_budget, 'encoding':args.encoding}
+                  'adaptive':args.adaptive, 'token_budget':args.token_budget, 'encoding':args.encoding,
+                  'session_id':args.session_id, 'epoch':args.epoch, 'known_refs':args.known_ref,
+                  'compare_last':args.compare_last, 'profile':args.profile}
             if args.action == 'run':
                 command = args.argv[1:] if args.argv and args.argv[0] == '--' else args.argv
-                result = run_command(command, **kw, compare_to=args.compare_to,
-                                     session_id=args.session_id, epoch=args.epoch, known_refs=args.known_ref)
+                result = run_command(command, **kw, compare_to=args.compare_to)
                 if args.json:
                     _json(asdict(result))
                 else:
@@ -321,12 +345,12 @@ def main(argv=None) -> int:
         if args.action == 'context':
             from .mcp import context_action, render_context
             parameters = {k:v for k,v in vars(args).items()
-                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs','symbol','indexed','after','page_files','adaptive','token_budget','encoding') and v is not None}
+                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs','symbol','indexed','after','page_files','adaptive','token_budget','encoding','profile') and v is not None}
             parameters['op'] = args.operation.replace('-', '_')
-            result = context_action(store,parameters)
+            result = context_action(store,parameters,origin='cli')
             # JSON mode reports the exact rendered evidence too; do not bypass
             # acknowledgement or count an unreturned full result as emitted.
-            returned, evidence = render_context(store, parameters, result)
+            returned, evidence = render_context(store, parameters, result,origin='cli')
             result = {**result, 'text': returned, **evidence}
             _json(result) if args.json else print(returned)
             return 0
