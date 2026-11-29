@@ -15,8 +15,11 @@ TOOL = {
     'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False},
     'inputSchema': {'type': 'object', 'required': ['op'], 'additionalProperties': False,
         'properties': {
-            'op': {'type': 'string', 'enum': ['files', 'search', 'read', 'outline', 'recall', 'diagnostics', 'recall_many', 'stats']},
+            'op': {'type': 'string', 'enum': ['files', 'search', 'read', 'outline', 'recall', 'diagnostics', 'recall_many', 'stats', 'diff_diagnostics']},
             'path': {'type': 'string'}, 'query': {'type': 'string'}, 'glob': {'type': 'string'},
+            'before_ref': {'type': 'string'}, 'after_ref': {'type': 'string'},
+            'session_id': {'type': 'string'}, 'epoch': {'type': 'string'},
+            'known_refs': {'type': 'array', 'maxItems': 32, 'items': {'type': 'string'}},
             'ref': {'type': 'string'}, 'start': {'type': 'integer', 'minimum': 1},
             'end': {'type': 'integer', 'minimum': 1}, 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 1000},
             'offset': {'type': 'integer', 'minimum': 0},
@@ -73,8 +76,15 @@ def context_action(store: Store, args: dict) -> dict:
         raise ValueError('max_chars must be 512–12000')
     if 'progressive' in args and (type(args['progressive']) is not bool or op != 'diagnostics'):
         raise ValueError('progressive is a boolean for diagnostics only')
+    from .evidence import validate_scope
+    validate_scope(args.get('session_id'), args.get('epoch'), args.get('known_refs'))
     if op == 'stats':
         return store.stats()
+    if op == 'diff_diagnostics':
+        from .differential import compare_inventory
+        result = compare_inventory(store, args.get('before_ref', ''), args.get('after_ref', ''), max_chars=max_chars)
+        store.record({'operation':'diff_diagnostics','ref':result['ref'],'emitted_bytes':len(result['text'].encode('utf-8'))})
+        return result
     if op == 'recall':
         return recall(store, args.get('ref', ''), start=args.get('start', 1),
                       limit=args.get('limit', 80), query=args.get('query'),
@@ -95,6 +105,25 @@ def context_action(store: Store, args: dict) -> dict:
     if op == 'read':
         return repo.read(args.get('path', ''), start=args.get('start', 1), end=args.get('end'), max_chars=max_chars)
     return repo.outline(args.get('path', ''))
+
+
+def render_context(store, arguments, value):
+    from .evidence import validate_scope, context_evidence
+    max_chars = arguments.get('max_chars', 6000)
+    returned = render_result(value, max_chars)
+    op = arguments['op']
+    scope = validate_scope(arguments.get('session_id'), arguments.get('epoch'), arguments.get('known_refs'))
+    extra = {}
+    if op in ('files', 'search', 'read', 'outline'):
+        baseline = len(returned.encode('utf-8'))
+        returned, receipt, response, dedup = context_evidence(store, scope, op, value, returned, max_chars=max_chars)
+        if scope:
+            extra = {'evidence_receipt': receipt, 'evidence_response_ref': response, 'evidence_deduplicated': dedup}
+        store.record({'operation':'context_'+op, 'emitted_chars':len(returned),
+                      'emitted_bytes':len(returned.encode('utf-8')), 'baseline_view_bytes':baseline,
+                      'session_id':arguments.get('session_id'), 'epoch':arguments.get('epoch'),
+                      'evidence_deduplicated':dedup, 'artifact_refs':[response]})
+    return returned, extra
 
 
 def dispatch(message, store: Store):
@@ -126,10 +155,7 @@ def dispatch(message, store: Store):
                 raise ValueError('Unknown tool')
             arguments=params.get('arguments', {})
             value = context_action(store, arguments)
-            returned=render_result(value,arguments.get('max_chars',6000))
-            if arguments.get('op') not in ('recall','recall_many','diagnostics','stats'):
-                store.record({'operation':'context_'+arguments['op'], 'emitted_chars':len(returned),
-                              'emitted_bytes':len(returned.encode('utf-8'))})
+            returned, _ = render_context(store, arguments, value)
             result = {'content': [{'type': 'text', 'text': returned}]}
         except (ValueError, OSError, TypeError, KeyError) as exc:
             result = {'isError': True, 'content': [{'type': 'text', 'text': f'LeanContext: {exc}'}]}

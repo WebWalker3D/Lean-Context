@@ -24,9 +24,9 @@ _SUBCOMMANDS = {
 _COMMAND_LABELS = _COMMANDS | {'other', 'python -m pytest', 'python -m unittest'} | {
     f'{name} {verb}' for name, verbs in _SUBCOMMANDS.items() for verb in verbs
 }
-_STRATEGIES = {'generic', 'source', 'pytest-failures', 'test-success', 'compiler', 'structured', 'plain-small'}
+_STRATEGIES = {'generic', 'source', 'pytest-failures', 'test-success', 'compiler', 'structured', 'plain-small', 'differential'}
 _CAPTURES = {'run', 'claude_hook'}
-_RECOVERIES = {'recall', 'recall_many', 'diagnostics'}
+_RECOVERIES = {'recall', 'recall_many', 'diagnostics', 'diff_diagnostics'}
 _REF_FIELDS = ('ref', 'result_ref', 'raw_hook_ref', 'stdout_ref', 'stderr_ref', 'diagnostic_ref', 'raw_ref')
 
 

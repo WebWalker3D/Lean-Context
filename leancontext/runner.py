@@ -37,6 +37,10 @@ class RunResult:
     inventory_complete: bool | None = None
     budget_exceeded: bool = False
     deferred_groups: tuple[str, ...] = ()
+    evidence_receipt: str | None = None
+    evidence_response_ref: str | None = None
+    evidence_deduplicated: bool = False
+    comparison: dict | None = None
 
 
 def _kill_group(process: subprocess.Popen) -> None:
@@ -63,8 +67,12 @@ def _kill_group(process: subprocess.Popen) -> None:
 def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 timeout: float = 120, max_chars: int = 6000,
                 max_output_bytes: int = 64 * 1024 * 1024, strategy: str = 'auto',
-                progressive: bool = False, plain_small: bool = False) -> RunResult:
-    from .diagnostics import STRATEGIES
+                progressive: bool = False, plain_small: bool = False,
+                compare_to: str | None = None, session_id: str | None = None,
+                epoch: str | None = None, known_refs: list[str] | None = None) -> RunResult:
+    from .diagnostics import STRATEGIES, analyze, archive_report
+    from .evidence import validate_scope, run_evidence, fingerprint
+    scope = validate_scope(session_id, epoch, known_refs)
     if strategy not in STRATEGIES:
         raise ValueError('strategy must be one of: ' + ', '.join(STRATEGIES))
     if not argv or any(not isinstance(a, str) or '\x00' in a for a in argv):
@@ -177,10 +185,33 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
             pass
         else:
             actual_strategy = 'plain-small'
+    comparison = None
+    diagnostic_ref = view.diagnostic_ref
+    if compare_to is not None:
+        from .differential import compare_inventory
+        try:
+            current = analyze(body, strategy=strategy, metadata=result_meta)
+            if current is None:
+                raise ValueError('Current output has no recognized diagnostic inventory')
+            comparison = compare_inventory(store, compare_to, diagnostic_ref or raw_ref,
+                                           after_report=current, after_raw_ref=raw_ref,
+                                           max_chars=max_chars-len(header)-len(footer))
+            diagnostic_ref = comparison['ref']
+            result_text = header + comparison['text'] + footer
+            actual_strategy = 'differential'
+        except (ValueError, OSError, TypeError, KeyError, RecursionError):
+            result_text = header + view.text + '\n[Comparison unavailable; full normal view retained.]\n' + footer
+    evidence_receipt = evidence_response = None
+    deduplicated = False
+    if scope and not (timed_out or limited.is_set()) and compare_to is None:
+        key = fingerprint([argv, str(working), out_ref, err_ref, exit_code, actual_strategy, view.text])
+        result_text, evidence_receipt, evidence_response, deduplicated = run_evidence(
+            store, scope, key, result_text, status_text=header + footer, max_chars=max_chars)
     # This local ledger includes preview/reference overhead and retrieval events.
     store.record({'operation': 'run', 'command_family': command_family(argv),
                   'strategy': actual_strategy, 'capture_complete': not (timed_out or limited.is_set()),
-                  'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, view.diagnostic_ref],
+                  'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, diagnostic_ref, evidence_response],
+                  'session_id': session_id, 'epoch': epoch, 'evidence_deduplicated': deduplicated,
                   'original_chars': len(body),
                   'emitted_chars': len(result_text), 'original_bytes': len(stdout)+len(stderr),
                   'emitted_bytes': len(result_text.encode('utf-8')),
@@ -188,9 +219,10 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                   'elapsed_seconds': elapsed})
     return RunResult(result_text, exit_code, out_ref, err_ref, raw_ref, elapsed,
                      timed_out, limited.is_set(), len(stdout), len(stderr),
-                     len(body), len(result_text), actual_strategy, view.diagnostic_ref,
+                     len(body), len(result_text), actual_strategy, diagnostic_ref,
                      view.diagnostic_count, view.group_count, view.inventory_complete,
-                     len(result_text) > max_chars, view.deferred_groups)
+                     len(result_text) > max_chars, view.deferred_groups, evidence_receipt,
+                     evidence_response, deduplicated, comparison)
 
 
 def run_batch(commands: list[list[str]], *, store: Store, jobs: int = 1,

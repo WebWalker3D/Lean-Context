@@ -39,6 +39,10 @@ def make_parser():
     sub = p.add_subparsers(dest='action', required=True)
     run = sub.add_parser('run', help='Capture a verbose command once; keep its exit code and full raw streams')
     _runner_options(run)
+    run.add_argument('--compare-to', help='Explicit previous diagnostic snapshot; always executes the new command')
+    run.add_argument('--session-id', help='Opt-in acknowledged evidence scope')
+    run.add_argument('--epoch', help='Context epoch; change after host context compaction')
+    run.add_argument('--known-ref', action='append', default=[], help='Explicitly acknowledge an evidence receipt still in context')
     run.add_argument('argv', nargs=argparse.REMAINDER, help='-- executable arg ...; use bash -lc explicitly for shell syntax')
     batch = sub.add_parser('batch', help='Run a JSON array of argv arrays and return bounded results')
     _runner_options(batch)
@@ -63,9 +67,18 @@ def make_parser():
         diagnostic_parser.add_argument('--json', action='store_true')
     diagnostics.add_argument('--progressive', action='store_true', help='Keep the full index and defer whole representative blocks')
     many.add_argument('selectors', nargs='+')
+    delta = sub.add_parser('diff-diagnostics', help='Compare explicit diagnostic snapshots without rerunning either command')
+    _location(delta)
+    delta.add_argument('before')
+    delta.add_argument('after')
+    delta.add_argument('--max-chars', type=int, default=6000)
+    delta.add_argument('--json', action='store_true')
     context = sub.add_parser('context', help='Read-only exact source retrieval')
     _location(context)
     context.add_argument('--json', action='store_true')
+    context.add_argument('--session-id')
+    context.add_argument('--epoch')
+    context.add_argument('--known-ref', action='append', dest='known_refs')
     ops = context.add_subparsers(dest='operation', required=True)
     files = ops.add_parser('files')
     files.add_argument('--glob', default='*')
@@ -223,7 +236,8 @@ def main(argv=None) -> int:
                   'strategy':args.strategy, 'progressive':args.progressive, 'plain_small':args.plain_small}
             if args.action == 'run':
                 command = args.argv[1:] if args.argv and args.argv[0] == '--' else args.argv
-                result = run_command(command, **kw)
+                result = run_command(command, **kw, compare_to=args.compare_to,
+                                     session_id=args.session_id, epoch=args.epoch, known_refs=args.known_ref)
                 if args.json:
                     _json(asdict(result))
                 else:
@@ -259,15 +273,23 @@ def main(argv=None) -> int:
                                      max_chars=args.max_chars, strategy=args.strategy)
             _json(result) if args.json else print(result['text'], end='')
             return 0
+        if args.action == 'diff-diagnostics':
+            from .differential import compare_inventory
+            result = compare_inventory(store, args.before, args.after, max_chars=args.max_chars)
+            store.record({'operation':'diff_diagnostics','ref':result['ref'], 'emitted_bytes':len(result['text'].encode('utf-8'))})
+            _json(result) if args.json else print(result['text'], end='')
+            return 0
         if args.action == 'context':
-            from .mcp import context_action, render_result
+            from .mcp import context_action, render_context
             parameters = {k:v for k,v in vars(args).items()
-                          if k in ('path','query','glob','start','end','limit','max_chars') and v is not None}
+                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs') and v is not None}
             parameters['op'] = args.operation
             result = context_action(store,parameters)
-            returned = render_result(result,parameters.get('max_chars',6000))
-            store.record({'operation':'context_'+args.operation,'emitted_chars':len(returned),
-                          'emitted_bytes':len(returned.encode('utf-8'))})
+            # JSON mode reports the exact rendered evidence too; do not bypass
+            # acknowledgement or count an unreturned full result as emitted.
+            returned, evidence = render_context(store, parameters, result)
+            if evidence:
+                result = {**result, 'text': returned, **evidence}
             _json(result) if args.json else print(returned)
             return 0
         if args.action == 'serve':
