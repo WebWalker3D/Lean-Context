@@ -40,9 +40,7 @@ class Store:
         if not self.root.is_dir():
             raise ValueError('Repository root must be an existing directory')
         if state_dir is None:
-            cache = Path(os.environ.get('XDG_CACHE_HOME', str(Path.home() / '.cache')))
-            namespace = hashlib.sha256(os.fsencode(self.root)).hexdigest()[:16]
-            state_dir = cache / 'leancontext' / namespace
+            state_dir = self.default_state_dir(self.root)
         raw_base = Path(state_dir).expanduser().absolute()
         if raw_base.is_symlink():
             raise ValueError('State directory must not be a symlink')
@@ -52,6 +50,13 @@ class Store:
         _private_dir(self.base)
         _private_dir(self.base / 'artifacts')
         _private_dir(self.base / 'events')
+
+    @staticmethod
+    def default_state_dir(root, *, cache_home=None):
+        cache = Path(cache_home or os.environ.get('LEANCONTEXT_CACHE_HOME') or
+                     os.environ.get('XDG_CACHE_HOME') or Path.home()/'.cache')
+        namespace = hashlib.sha256(os.fsencode(Path(root).resolve())).hexdigest()[:16]
+        return cache / 'leancontext' / namespace
 
     def _path(self, ref: str, suffix: str) -> Path:
         if not isinstance(ref, str) or not re.fullmatch(r'[0-9a-f]{24}', ref):

@@ -1,0 +1,31 @@
+{
+  "repo": "/absolute/path/to/untreated/repository",
+  "commit": "0000000000000000000000000000000000000000",
+  "agent": "codex",
+  "agent_argv": [
+    "codex",
+    "exec",
+    "--json",
+    "--model",
+    "REPLACE_WITH_PINNED_MODEL",
+    "{prompt}"
+  ],
+  "prompt": "Replace with one fixed coding task and acceptance criteria.",
+  "verify_argv": [
+    "python",
+    "/absolute/path/to/independent_verifier.py"
+  ],
+  "repetitions": 3,
+  "seed": 42,
+  "timeout": 1800,
+  "verify_timeout": 300,
+  "stdout_is_session": true,
+  "session_logs": [],
+  "claude_hooks": false,
+  "settings": {
+    "agent_version": "PIN_VERSION",
+    "model": "PIN_MODEL",
+    "reasoning_effort": "PIN_EFFORT",
+    "cache_policy": "CONTROL_AND_RECORD"
+  }
+}

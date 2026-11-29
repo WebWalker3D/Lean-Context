@@ -327,8 +327,7 @@ def main(argv=None) -> int:
             # JSON mode reports the exact rendered evidence too; do not bypass
             # acknowledgement or count an unreturned full result as emitted.
             returned, evidence = render_context(store, parameters, result)
-            if evidence:
-                result = {**result, 'text': returned, **evidence}
+            result = {**result, 'text': returned, **evidence}
             _json(result) if args.json else print(returned)
             return 0
         if args.action == 'serve':

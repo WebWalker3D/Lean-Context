@@ -21,7 +21,27 @@ whole captured representative per group. Batch recall retrieves several failure
 details at once. If mandatory evidence exceeds the character target, the report
 says so and keeps it. See [semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md).
 
-## Development branch (0.3.0.dev0)
+## Session optimization development branch (0.4.0.dev0)
+
+The development branch extends 0.3 with explicit differential diagnostics,
+acknowledged session evidence reuse, paged symbol inspection, an incremental
+local index, adaptive token targets and a paired benchmark harness. All are
+opt-in; the default command path still preserves complete recognized evidence.
+
+```bash
+python -m leancontext run --compare-to PRIOR_DIAGNOSTIC_REF -- pytest -v
+python -m leancontext context inspect-symbol run_command --indexed
+python -m leancontext run --adaptive --token-budget 1000 -- npm test
+python -m leancontext report --session-id my-session
+python -m leancontext benchmark manifest.json --output /tmp/leancontext-trials
+```
+
+The last command plans only; `--apply` executes trusted manifest commands
+and may incur agent charges. See [session optimization](docs/SESSION_OPTIMIZATION.md)
+for exact usage, evidence safety, index scope, token-count definitions and
+benchmark limitations. The existing published distributions are unchanged.
+
+## Prior development work (0.3.0.dev0)
 
 The unreleased source adds structured test/lint/log diagnostics, opt-in
 progressive representative retrieval, local usage reports, `--plain-small`,

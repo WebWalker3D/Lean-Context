@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Compare explicit diagnostic snapshots, separating unchanged, changed, newly observed, observed passing and not-observed records; commands still execute once.
+- Add session/epoch evidence receipts, with caller acknowledgement required for exact repeated output and overlapping unchanged source ranges.
+- Add batched symbol inspection and bounded content-hash metadata index with fresh discovery, invalidation and page continuation.
+- Add adaptive output targets and optional exact named BPE counts; preserve mandatory evidence and disclose overrun.
+- Add session-filtered local accounting and explicit paired Git-worktree benchmark harness with independent verifier outcomes and private trial logs.
+
 - Add command-aware diagnostic adapters for Jest/Vitest/Playwright, Cargo/Go tests, ESLint/Ruff, Git/CI and Docker/systemd logs; unsupported output falls back conservatively.
 - Add opt-in progressive retrieval that keeps every recognized ID, defers only whole representatives and preserves full immutable recall.
 - Improve agent adoption instructions; add opt-in small successful stdout passthrough, read-only project inspection and local canary.

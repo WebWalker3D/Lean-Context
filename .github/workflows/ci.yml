@@ -52,6 +52,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Local repeated-evidence benchmark
+        run: python -m benchmarks.session
       - name: Build distribution
         run: |
           python -m pip install build

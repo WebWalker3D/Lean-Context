@@ -84,7 +84,9 @@ def context_action(store: Store, args: dict) -> dict:
     if 'progressive' in args and (type(args['progressive']) is not bool or op != 'diagnostics'):
         raise ValueError('progressive is a boolean for diagnostics only')
     from .evidence import validate_scope
-    validate_scope(args.get('session_id'), args.get('epoch'), args.get('known_refs'))
+    scope = validate_scope(args.get('session_id'), args.get('epoch'), args.get('known_refs'))
+    if scope and op in ('files','search','read','outline','inspect_symbol','index'):
+        max_chars = max(512, max_chars-150)
     store = store.scoped(args.get('session_id'), args.get('epoch'))
     if op == 'stats':
         return store.stats()
@@ -129,12 +131,17 @@ def render_context(store, arguments, value):
     op = arguments['op']
     meter = TokenBudget(arguments.get('token_budget'), arguments.get('encoding'), arguments.get('adaptive', False))
     max_chars = meter.char_limit(arguments.get('max_chars', 6000), operation=op)
-    returned = render_result(value, max_chars)
     scope = validate_scope(arguments.get('session_id'), arguments.get('epoch'), arguments.get('known_refs'))
+    source_op = op in ('files','search','read','outline','inspect_symbol','index')
+    returned = render_result(value, max(512,max_chars-150) if scope and source_op else max_chars)
     extra = {}
     if op in ('files', 'search', 'read', 'outline', 'inspect_symbol', 'index'):
         baseline = len(returned.encode('utf-8'))
-        returned, receipt, response, dedup = context_evidence(store, scope, op, value, returned, max_chars=max_chars)
+        try:
+            returned, receipt, response, dedup = context_evidence(store, scope, op, value, returned, max_chars=max_chars)
+        except (OSError, ValueError, TypeError, KeyError, RecursionError):
+            receipt = response = None
+            dedup = False
         if scope:
             extra = {'evidence_receipt': receipt, 'evidence_response_ref': response, 'evidence_deduplicated': dedup}
         returned, measurement = meter.finish(returned)
@@ -146,8 +153,14 @@ def render_context(store, arguments, value):
                       'evidence_deduplicated':dedup, 'artifact_refs':[response],
                       'token_measurement':measurement})
     elif meter.active:
+        original_returned = returned
         returned, measurement = meter.finish(returned)
         extra['token_measurement'] = measurement
+        # The recovery handler already records its payload; account only the
+        # extra token-budget notice bytes as another local event, not another recall.
+        store.scoped(arguments.get('session_id'), arguments.get('epoch')).record({
+            'operation':'budget_measurement', 'emitted_bytes':max(0,len(returned.encode('utf-8'))-len(original_returned.encode('utf-8'))),
+            'token_measurement':measurement})
     return returned, extra
 
 

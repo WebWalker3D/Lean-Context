@@ -85,6 +85,29 @@ class DifferentialEvidenceTests(unittest.TestCase):
         self.assertFalse(dedup)
         self.assertIn('changed_8 =',text)
 
+    def test_run_compare_and_mcp_delta_preserve_current_snapshot(self):
+        from leancontext.mcp import context_action
+        before = 'a.c:1:2: error: missing first\nb.c:2:2: error: missing second\n'
+        after = 'a.c:1:2: error: missing first\nb.c:2:2: error: changed second\n'
+        kw = dict(store=self.store,strategy='compiler')
+        a = run_command([sys.executable,'-c',f'print({before!r})'],**kw)
+        b = run_command([sys.executable,'-c',f'print({after!r})'],**kw,compare_to=a.diagnostic_ref)
+        self.assertEqual(b.strategy,'differential')
+        self.assertEqual(b.comparison['counts']['changed'],1)
+        self.assertEqual(b.comparison['counts']['unchanged'],1)
+        self.assertEqual(b.exit_code,0)
+        self.assertIn('changed second',self.store.read(b.stdout_ref))
+        delta = context_action(self.store,{'op':'diff_diagnostics','before_ref':a.diagnostic_ref,'after_ref':b.diagnostic_ref})
+        self.assertEqual(delta['counts'],b.comparison['counts'])
+
+    def test_synthetic_two_observation_benchmark(self):
+        from benchmarks.session import demonstrate
+        result = demonstrate()
+        self.assertEqual(result['counts']['unchanged'],920)
+        self.assertEqual(result['counts']['not_observed'],79)
+        self.assertGreater(result['two_view_reduction_pct'],30)
+        self.assertLess(result['current_delta_view_bytes'],result['current_full_view_bytes']//10)
+
     def test_missing_scope_refused(self):
         with self.assertRaises(ValueError):
             validate_scope('s',None,[])

@@ -10,7 +10,7 @@ import subprocess
 import time
 
 from .audit import audit_paths, compare_reports, METRICS
-from .install import setup_project
+from .install import setup_project, _checked_path
 from .report import usage_report
 from .runner import run_command
 from .store import Store, _atomic
@@ -85,7 +85,7 @@ def _check_unintegrated(root):
     # A frozen source commit already containing a LeanContext integration is
     # not an untreated baseline. Reject instead of stripping arbitrary config.
     for name in ('AGENTS.md','CLAUDE.md','.codex/config.toml','.mcp.json','.claude/settings.local.json'):
-        path = root/name
+        path = _checked_path(root,name)
         if not path.exists():
             continue
         if path.is_symlink() or path.stat().st_size>2*1024*1024:
@@ -128,9 +128,11 @@ def _trial(config, launcher, output, pair, arm):
             setup_project(checkout,config['agent'],launcher,hooks=config.get('claude_hooks',False))
         # Harness capture is separate from the application's local ledger.
         capture = Store(checkout,directory/'harness-state')
+        cache_home = directory/'local-cache'
+        env = {**os.environ, 'LEANCONTEXT_CACHE_HOME':str(cache_home)}
         agent_argv = [config['prompt'] if arg=='{prompt}' else arg for arg in config['agent_argv']]
         result = run_command(agent_argv,store=capture,cwd=checkout,timeout=config['timeout'],
-                             max_chars=1200,strategy='generic')
+                             max_chars=1200,strategy='generic',env=env)
         trial['agent_exit'] = result.exit_code
         trial['agent_seconds'] = result.elapsed_seconds
         trial['capture_incomplete'] = result.timed_out or result.output_limited
@@ -138,13 +140,16 @@ def _trial(config, launcher, output, pair, arm):
         _atomic(stdout,capture.read_bytes(result.stdout_ref))
         _atomic(directory/'agent.stderr.txt',capture.read_bytes(result.stderr_ref))
         # Always grade the resulting checkout, even if the agent failed.
-        verify = run_command(config['verify_argv'],store=capture,cwd=checkout,
-                             timeout=config['verify_timeout'],max_chars=1200,strategy='generic')
-        trial['verify_exit'] = verify.exit_code
-        trial['verify_seconds'] = verify.elapsed_seconds
-        trial['passed'] = result.exit_code==0 and verify.exit_code==0
-        _atomic(directory/'verify.stdout.txt',capture.read_bytes(verify.stdout_ref))
-        _atomic(directory/'verify.stderr.txt',capture.read_bytes(verify.stderr_ref))
+        try:
+            verify = run_command(config['verify_argv'],store=capture,cwd=checkout,
+                                 timeout=config['verify_timeout'],max_chars=1200,strategy='generic',env=env)
+            trial['verify_exit'] = verify.exit_code
+            trial['verify_seconds'] = verify.elapsed_seconds
+            trial['passed'] = result.exit_code==0 and verify.exit_code==0
+            _atomic(directory/'verify.stdout.txt',capture.read_bytes(verify.stdout_ref))
+            _atomic(directory/'verify.stderr.txt',capture.read_bytes(verify.stderr_ref))
+        except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as exc:
+            trial['warnings'].append(f'Verifier failed to run: {exc}')
         session_paths = [stdout] if config.get('stdout_is_session') else []
         for i,name in enumerate(config['session_logs']):
             dest = directory/f'provided-session-{i:02d}.jsonl'
@@ -157,7 +162,18 @@ def _trial(config, launcher, output, pair, arm):
             trial['observed_usage'] = audit_paths(session_paths)
         else:
             trial['warnings'].append('No recognized session sources supplied; provider usage remains unknown.')
-        trial['local_ledger'] = usage_report(Store(checkout))
+        trial['local_ledger'] = usage_report(Store(checkout, Store.default_state_dir(checkout,cache_home=cache_home)))
+        # Retain tracked diff and untracked path status for later inspection.
+        for filename, argv in (('tracked.diff',['git','diff','--binary','HEAD']),
+                               ('worktree.status',['git','status','--porcelain=v1'])):
+            try:
+                patch = run_command(argv,store=capture,cwd=checkout,timeout=30,max_chars=1200,
+                                    strategy='generic',env=env)
+                _atomic(directory/filename,capture.read_bytes(patch.stdout_ref))
+                if patch.exit_code:
+                    trial['warnings'].append(f'{filename} capture incomplete or unsuccessful')
+            except (OSError,ValueError,RuntimeError) as exc:
+                trial['warnings'].append(f'{filename} unavailable: {exc}')
     except (OSError,ValueError,RuntimeError,KeyError,TypeError,subprocess.TimeoutExpired) as exc:
         trial['warnings'].append(f'Trial failed: {exc}')
     finally:

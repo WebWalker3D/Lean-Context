@@ -72,7 +72,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 compare_to: str | None = None, session_id: str | None = None,
                 epoch: str | None = None, known_refs: list[str] | None = None,
                 adaptive: bool = False, token_budget: int | None = None,
-                encoding: str | None = None) -> RunResult:
+                encoding: str | None = None, env: dict[str,str] | None = None) -> RunResult:
     from .diagnostics import STRATEGIES, analyze, archive_report
     from .evidence import validate_scope, run_evidence, fingerprint
     scope = validate_scope(session_id, epoch, known_refs)
@@ -97,7 +97,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     timed_out = False
     with tempfile.TemporaryDirectory(prefix='capture-', dir=store.base) as tmp:
         paths = [Path(tmp) / 'stdout', Path(tmp) / 'stderr']
-        process = subprocess.Popen(argv, cwd=working, stdin=subprocess.DEVNULL,
+        process = subprocess.Popen(argv, cwd=working, env=env, stdin=subprocess.DEVNULL,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    start_new_session=(os.name == 'posix'))
 
@@ -181,8 +181,9 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     # command, never cut a semantic report mid-block, and keep raw refs.
     ceiling = max_chars
     cap = meter.char_limit(ceiling, minimum=1200)
+    receipt_reserve = 150 if scope and compare_to is None else 0
     def render(limit):
-        return compact(body, store=store, max_chars=limit-len(header)-len(footer),
+        return compact(body, store=store, max_chars=limit-len(header)-len(footer)-receipt_reserve,
                        kind='command-result', metadata=result_meta, strategy=strategy,
                        progressive=progressive or adaptive)
     view = render(cap)
@@ -230,8 +231,12 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     deduplicated = False
     if scope and not (timed_out or limited.is_set()) and compare_to is None:
         key = fingerprint([argv, str(working), out_ref, err_ref, exit_code, actual_strategy, view.text, token_budget, encoding, adaptive])
-        result_text, evidence_receipt, evidence_response, deduplicated = run_evidence(
-            store, scope, key, result_text, status_text=header + footer, max_chars=cap)
+        try:
+            result_text, evidence_receipt, evidence_response, deduplicated = run_evidence(
+                store, scope, key, result_text, status_text=header + footer, max_chars=cap)
+        except (OSError, ValueError, TypeError, KeyError, RecursionError):
+            # Optional receipt persistence must not turn command success into a failure.
+            pass
     result_text, token_measurement = meter.finish(result_text)
     if token_measurement:
         token_measurement['original_tokens'] = meter.count(out_text + err_text)

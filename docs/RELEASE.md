@@ -1,6 +1,6 @@
 # Development and release qualification
 
-The current development version is 0.3.0.dev0; no stable release is implied.
+The current development version on the session-optimization branch is 0.4.0.dev0; no stable release is implied.
 Published 0.2.0 artifacts remain unchanged.
 
 The GitHub Actions workflow runs the complete unittest suite with the optional

@@ -76,5 +76,6 @@ class BenchmarkTests(unittest.TestCase):
             report = json.loads((out/'report.json').read_text())
             self.assertEqual(len(report['trials']),2)
             self.assertTrue(all(t['cleanup_ok'] for t in report['trials']))
+            self.assertTrue(all((out/f"pair-01-{t['arm']}"/'local-cache').is_dir() for t in report['trials']))
             self.assertFalse((repo/'answer.txt').exists())
             self.assertEqual(git('rev-parse','HEAD'),commit)
