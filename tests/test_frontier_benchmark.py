@@ -72,15 +72,45 @@ class AuditFormatTests(unittest.TestCase):
             self.assertEqual(totals['reasoning_output_tokens'],12)
             self.assertEqual(totals['total_tokens'],57416+169)
 
-    def test_claude_result_summary_not_double_counted(self):
+    def test_claude_result_summary_replaces_partial_message_snapshots(self):
         with TemporaryDirectory() as tmp:
             report = audit_paths([_write(Path(tmp)/'c.jsonl', CLAUDE_STREAM)])
             totals = report['totals']
-            # m1 (deduplicated) + m2; the result record is excluded.
-            self.assertEqual(totals['input_tokens'],5+100+1000+1+1200)
+            self.assertEqual(totals['input_tokens'],6+100+2200)
             self.assertEqual(totals['output_tokens'],27)
-            self.assertIsNone(totals['reasoning_output_tokens'])
+            self.assertEqual(totals['reasoning_output_tokens'],4)
+            self.assertEqual(report['sessions'][0]['source'],['claude_result'])
             self.assertFalse(any('alternative usage' in w for w in report.get('warnings',[])))
+
+    def test_claude_stream_partial_output_uses_result_totals(self):
+        # Observed in claude 2.1.332 stream-json: block-time snapshots report
+        # output_tokens 24 and 2 while the result reports 395 (52 thinking).
+        stream = [
+            {'type':'assistant','session_id':'s','message':{'id':'a','content':[],'usage':
+                {'input_tokens':3,'cache_read_input_tokens':100,'output_tokens':24}}},
+            {'type':'assistant','session_id':'s','message':{'id':'b','content':[],'usage':
+                {'input_tokens':2,'cache_creation_input_tokens':50,'output_tokens':2}}},
+            {'type':'result','session_id':'s','uuid':'r','modelUsage':{'claude-opus-5-5':{}},
+             'usage':{'input_tokens':5,'cache_creation_input_tokens':50,'cache_read_input_tokens':100,
+                      'output_tokens':395,'output_tokens_details':{'thinking_tokens':52}}},
+        ]
+        with TemporaryDirectory() as tmp:
+            report = audit_paths([_write(Path(tmp)/'c.jsonl', stream)])
+        totals = report['totals']
+        self.assertEqual(totals['input_tokens'],155)
+        self.assertEqual(totals['cached_input_tokens'],100)
+        self.assertEqual(totals['cache_creation_input_tokens'],50)
+        self.assertEqual(totals['output_tokens'],395)
+        self.assertEqual(totals['reasoning_output_tokens'],52)
+        self.assertEqual(totals['total_tokens'],550)
+        self.assertEqual(report['groups'][0]['model'],'claude-opus-5-5')
+        self.assertTrue(any('partial per-block snapshot' in w for w in report['warnings']))
+
+    def test_claude_transcript_without_result_unchanged(self):
+        with TemporaryDirectory() as tmp:
+            report = audit_paths([_write(Path(tmp)/'c.jsonl', CLAUDE_STREAM[:4])])
+        self.assertEqual(report['totals']['output_tokens'],27)
+        self.assertIsNone(report['totals']['reasoning_output_tokens'])
 
 
 class ActivityTests(unittest.TestCase):

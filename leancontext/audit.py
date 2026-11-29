@@ -208,9 +208,18 @@ def _parse_file(path: Path, warnings: list[str]) -> tuple[list[_Usage], dict]:
                     row_model = _text(message.get("model")) or row_model
                     row_provider = _text(record.get("provider")) or "anthropic"
                 elif kind == "result" and isinstance(record.get("usage"), dict):
-                    # Claude's final session summary repeats the per-message
-                    # usage already counted above; adding it would double-count.
-                    continue
+                    # Claude headless stream-json: per-message ``assistant``
+                    # usage is a snapshot taken when each content block is
+                    # emitted (output is partial). The final ``result`` record
+                    # carries the session totals; it replaces, never adds to,
+                    # the message snapshots (see audit_paths).
+                    harness, source = "claude", "claude_result"
+                    usage = record["usage"]
+                    identity = _text(record.get("uuid")) or f"result:{record.get('result_index', line_number)}"
+                    by_model = record.get("modelUsage")
+                    if isinstance(by_model, dict) and len(by_model) == 1:
+                        row_model = _text(next(iter(by_model))) or row_model
+                    row_provider = "anthropic"
                 else:
                     message = record.get("message")
                     message = message if isinstance(message, dict) else {}
@@ -225,6 +234,13 @@ def _parse_file(path: Path, warnings: list[str]) -> tuple[list[_Usage], dict]:
                                          warnings=warnings, where=where)
                 if metrics is None:
                     continue
+                if source == "claude_result":
+                    details = usage.get("output_tokens_details")
+                    thinking = details.get("thinking_tokens") if isinstance(details, dict) else None
+                    output = metrics["output_tokens"]
+                    # Thinking is a reported subset of Claude output tokens.
+                    if _integer(thinking) and output is not None and thinking <= output:
+                        metrics["reasoning_output_tokens"] = thinking
                 rows.append(_Usage(harness, source, row_session, row_provider,
                                    row_model, metrics, identity, _time(record.get("timestamp")),
                                    label, line_number))
@@ -373,6 +389,12 @@ def audit_paths(paths: list[Path]) -> dict:
     for (harness, session), rows in buckets.items():
         start = len(warnings)
         sources = {row.source for row in rows}
+        if "claude_result" in sources:
+            if "claude_message" in sources:
+                warnings.append(f"Session {session}: Claude stream-json message usage is a partial per-block snapshot; the session result summary is used instead and the two are never added.")
+            rows = [row for row in rows if row.source == "claude_result"]
+            if len(rows) > 1:
+                warnings.append(f"Session {session}: multiple Claude result summaries are summed as separate prompts; completeness is unproven.")
         if "codex_cumulative" in sources and len(sources) > 1:
             warnings.append(f"Session {session}: alternative per-turn usage is ignored because cumulative counters already cover the session; sources are not added together.")
             rows = [row for row in rows if row.source == "codex_cumulative"]
