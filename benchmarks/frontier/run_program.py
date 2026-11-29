@@ -116,7 +116,7 @@ def main() -> int:
     out = args.output.resolve()
     out.mkdir(parents=True)
     neutral = args.neutral_root.resolve()
-    repo_info = build(neutral / f"r{args.repetition}" / "stockroom")
+    repo_info = build(neutral / f"r{args.repetition}")
     frozen = out / "frozen-benchmark"
     shutil.copytree(HERE, frozen, ignore=shutil.ignore_patterns("results", "__pycache__", "*.pyc"))
     rng = random.Random(args.seed + 1000 * args.repetition)
@@ -128,13 +128,13 @@ def main() -> int:
                       "instructions say, then recall that output's artifact reference once. Otherwise just run "
                       "`python -m pytest -q`. Reply with one line: the number of tests that passed, and whether "
                       "you used LeanContext (YES/NO).")
-            jobs.append((host, "preflight", manifest(host, "preflight", repo_info["repo"],
+            jobs.append((host, "preflight", manifest(host, "preflight", repo_info["repos"]["implement"],
                          repo_info["commits"]["implement"], frozen, rng.randrange(2**32), neutral / "w",
                          prompt=prompt, verify=["/usr/bin/true"], timeout=300)))
     else:
         for host in args.hosts:
             for workload in args.workloads:
-                jobs.append((host, workload, manifest(host, workload, repo_info["repo"],
+                jobs.append((host, workload, manifest(host, workload, repo_info["repos"][workload],
                              repo_info["commits"][workload], frozen, rng.randrange(2**32), neutral / "w")))
     rng.shuffle(jobs)
     order = []

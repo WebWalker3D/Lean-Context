@@ -37,23 +37,34 @@ def _git(repo: Path, *args: str) -> str:
                           env={**os.environ, **_ENV}).stdout.strip()
 
 
-def build(dest: Path) -> dict:
-    dest = dest.resolve()
-    if dest.exists():
-        raise SystemExit(f"{dest} already exists; choose a new path")
-    materialize(dest)
+def _single_commit_repo(dest: Path, workload: str | None, message: str) -> str:
+    materialize(dest, workload)
     _git(dest, "init", "-q", "-b", "main")
     (dest / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n*.pyc\nstockroom.json\n")
     _git(dest, "add", "-A")
-    _git(dest, "commit", "-q", "-m", "stockroom 1.4.0")
-    base = _git(dest, "rev-parse", "HEAD")
-    shutil.copytree(WORKLOADS / "debug/overlay", dest, dirs_exist_ok=True, ignore=IGNORE)
-    _git(dest, "checkout", "-q", "-b", "refactor")
-    _git(dest, "add", "-A")
-    _git(dest, "commit", "-q", "-m", "Refactor money, stock and order internals")
-    refactor = _git(dest, "rev-parse", "HEAD")
-    _git(dest, "checkout", "-q", "main")
-    return {"repo": str(dest), "commits": {"explore": base, "implement": base, "debug": refactor}}
+    _git(dest, "commit", "-q", "-m", message)
+    commit = _git(dest, "rev-parse", "HEAD")
+    if _git(dest, "rev-list", "--all", "--count") != "1":
+        raise RuntimeError("benchmark repositories must contain exactly one commit")
+    return commit
+
+
+def build(dest: Path) -> dict:
+    """Build one single-commit repository per start state.
+
+    Repetition 1 placed the debugging start state on a child of the clean
+    commit in a shared repository, so `git show HEAD` (and `git diff main`)
+    revealed every injected fault. Each start state now lives alone in its own
+    repository, both named ``stockroom`` so worktree names stay identical.
+    """
+    dest = dest.resolve()
+    if dest.exists():
+        raise SystemExit(f"{dest} already exists; choose a new path")
+    base_repo, debug_repo = dest / "base" / "stockroom", dest / "debug" / "stockroom"
+    base = _single_commit_repo(base_repo, None, "stockroom 1.4.0")
+    debug = _single_commit_repo(debug_repo, "debug", "stockroom 1.4.1")
+    return {"repos": {"explore": str(base_repo), "implement": str(base_repo), "debug": str(debug_repo)},
+            "commits": {"explore": base, "implement": base, "debug": debug}}
 
 
 def main() -> None:

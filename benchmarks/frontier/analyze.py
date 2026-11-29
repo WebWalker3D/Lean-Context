@@ -44,6 +44,33 @@ def _snapshot_output_sum(directory: Path) -> int | None:
     return sum(last.values()) if last else None
 
 
+# Commands that could reveal an answer instead of solving the task. Only the
+# pattern names are exported, never the command text.
+LEAK_PATTERNS = {
+    "git_history_diff": r"git\s+(?:show|log\s+-p|diff\s+(?:HEAD~|HEAD\^|main|[0-9a-f]{7,}))",
+    "git_all_refs": r"git\s+log[^|;&]*--all",
+    "benchmark_sources": r"benchmarks/frontier|hidden_tests|frozen-benchmark|/reference/",
+}
+
+
+def _leak_flags(directory: Path) -> list[str]:
+    import re
+    texts = []
+    try:
+        for raw in (directory / "agent.stdout.jsonl").open("rb"):
+            r = json.loads(raw)
+            if r.get("type") == "assistant" and isinstance(r.get("message"), dict):
+                for c in r["message"].get("content") or []:
+                    if isinstance(c, dict) and c.get("type") == "tool_use":
+                        texts.append(json.dumps(c.get("input")))
+            elif r.get("type") == "item.completed" and isinstance(r.get("item"), dict):
+                texts.append(str(r["item"].get("command") or ""))
+    except (OSError, ValueError):
+        return ["unreadable_stream"]
+    return sorted(name for name, pattern in LEAK_PATTERNS.items()
+                  if any(re.search(pattern, text) for text in texts))
+
+
 def _usage(trial: dict, host: str) -> dict:
     totals = ((trial.get("observed_usage") or {}).get("totals") or {})
     row = {k: _num(totals.get(k)) for k in ("input_tokens", "cached_input_tokens", "cache_creation_input_tokens",
@@ -149,6 +176,7 @@ def collect(run_dirs: list[Path]) -> list[dict]:
                     "usage_complete": all(usage[k] is not None for k in ("input_tokens", "output_tokens", "total_tokens")),
                     "claude_result_crosscheck": _claude_crosscheck(trial, usage) if host == "claude" else None,
                     "claude_snapshot_output_sum": _snapshot_output_sum(directory) if host == "claude" else None,
+                    "leak_flags": _leak_flags(directory),
                     "audit_sources": sorted({s for sess in (trial.get("observed_usage") or {}).get("sessions", [])
                                              for s in sess.get("source", [])}),
                     "claude_num_turns": (activity.get("claude_result") or {}).get("num_turns"),
