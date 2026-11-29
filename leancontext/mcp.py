@@ -156,7 +156,7 @@ def render_context(store, arguments, value, *, origin='mcp'):
                       'emitted_bytes':len(returned.encode('utf-8')), 'baseline_view_bytes':baseline,
                       'session_id':arguments.get('session_id'), 'epoch':arguments.get('epoch'),
                       'evidence_deduplicated':dedup, 'artifact_refs':[response,receipt,*(arguments.get('known_refs') or [])],
-                      'origin':origin,
+                      'origin':origin, 'profile':arguments.get('profile'),
                       'token_measurement':measurement})
     elif meter.active:
         original_returned = returned
@@ -198,6 +198,10 @@ def dispatch(message, store: Store):
             if params.get('name') != 'context':
                 raise ValueError('Unknown tool')
             arguments=params.get('arguments', {})
+            if not isinstance(arguments,dict):
+                raise ValueError('arguments must be an object')
+            from .policy import context_defaults
+            arguments=context_defaults(store,arguments)
             value = context_action(store, arguments)
             returned, _ = render_context(store, arguments, value)
             result = {'content': [{'type': 'text', 'text': returned}]}

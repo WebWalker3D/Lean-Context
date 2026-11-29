@@ -16,7 +16,7 @@ from .store import Store
 
 
 def _location(parser):
-    parser.add_argument('--root', type=Path, default=Path.cwd(), help='Project directory (default: current directory)')
+    parser.add_argument('--root', type=Path, help='Project directory (default: nearest configured project or current directory)')
     parser.add_argument('--state-dir', type=Path, help='Dedicated artifact directory; default is private per-project cache')
 
 
@@ -35,6 +35,7 @@ def _runner_options(parser):
     _budget_options(parser)
     _location(parser)
     parser.add_argument('--profile', choices=['conservative','balanced','aggressive'])
+    parser.add_argument('--cwd', type=Path, help='Working directory inside project; relative to root')
     parser.add_argument('--compare-last', action=argparse.BooleanOptionalAction, default=None, help='Compare last qualified matching pytest run')
     _session_options(parser)
     parser.add_argument('--known-ref', action='append', default=[], help='Explicitly acknowledge an evidence receipt still in context')
@@ -171,6 +172,12 @@ def make_parser():
                         help='Explicit treatment session JSONL files (including subagents)')
     report.add_argument('--baseline-session', type=Path, nargs='+', action='extend', default=[],
                         help='Explicit comparable baseline session JSONL files; requires --session')
+    dash = sub.add_parser('dashboard', help='Human-readable local savings, adoption, storage and optional observed usage')
+    _location(dash)
+    _session_options(dash)
+    dash.add_argument('--json', action='store_true')
+    dash.add_argument('--session', type=Path, nargs='+', action='extend', default=[])
+    dash.add_argument('--baseline-session', type=Path, nargs='+', action='extend', default=[])
     audit = sub.add_parser('audit', help='Read explicit Codex/Claude session JSONL paths')
     audit.add_argument('paths', nargs='+', type=Path)
     compare = sub.add_parser('compare', help='Compare two audit JSON reports; never infer quota or money')
@@ -191,6 +198,8 @@ def make_parser():
     doctor.add_argument('--json', action='store_true')
     doctor.add_argument('--root', type=Path, help='Inspect one project configuration without changing it')
     doctor.add_argument('--canary', action='store_true', help='Run an isolated local capture/recall and MCP protocol check')
+    doctor.add_argument('--full', action='store_true', help='Check project setup, local canary, policy, storage and observed local adoption')
+    doctor.add_argument('--state-dir', type=Path)
     prune = sub.add_parser('prune', help='Explicitly delete old local archives (dry-run unless --apply)')
     _location(prune)
     prune.add_argument('--days', type=float, default=30)
@@ -237,6 +246,10 @@ def _doctor() -> dict:
 def main(argv=None) -> int:
     args = make_parser().parse_args(argv)
     try:
+        explicit_root = getattr(args,'root',None) is not None
+        if hasattr(args,'root') and args.root is None and args.action not in ('hook','doctor'):
+            from .policy import discover_root
+            args.root = discover_root(Path.cwd())
         if args.action == 'hook':
             # Hooks always fail open. Never emit a permission decision or noisy traceback.
             try:
@@ -251,14 +264,19 @@ def main(argv=None) -> int:
             return 0
         if args.action == 'doctor':
             result = _doctor()
-            if args.root is not None:
+            if args.full:
+                from .policy import discover_root
+                from .health import project_health
+                result.update(project_health(args.root or discover_root(Path.cwd()),_launcher(),
+                                             state_dir=args.state_dir,host_checks=result))
+            elif args.root is not None:
                 from .install import inspect_project
                 result['project'] = inspect_project(args.root, _launcher())
-            if args.canary:
+            if args.canary or args.full:
                 from .health import local_canary
                 result['canary'] = local_canary(_launcher())
             _json(result)
-            return 2 if args.canary and not result['canary']['passed'] else 0
+            return 2 if (args.canary or args.full) and not result['canary']['passed'] else 0
         if args.action in ('setup', 'upgrade', 'uninstall'):
             from .install import setup_project, uninstall_project
             if args.action == 'uninstall':
@@ -320,7 +338,11 @@ def main(argv=None) -> int:
             store = store.scoped(sid,epoch,origin='cli')
         if args.action in ('run', 'batch'):
             from .runner import run_batch, run_command
-            kw = {'store':store, 'cwd':args.root, 'timeout':args.timeout,
+            working = (store.root / args.cwd).resolve() if args.cwd is not None else (store.root if explicit_root else Path.cwd().resolve())
+            working.relative_to(store.root)
+            if not working.is_dir():
+                raise ValueError('Working directory must exist inside project root')
+            kw = {'store':store, 'cwd':working, 'timeout':args.timeout,
                   'max_chars':args.max_chars, 'max_output_bytes':int(args.max_output_mb*1024*1024),
                   'strategy':args.strategy, 'progressive':args.progressive, 'plain_small':args.plain_small,
                   'adaptive':args.adaptive, 'token_budget':args.token_budget, 'encoding':args.encoding,
@@ -375,6 +397,8 @@ def main(argv=None) -> int:
             parameters = {k:v for k,v in vars(args).items()
                           if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs','symbol','indexed','after','page_files','adaptive','token_budget','encoding','profile') and v is not None}
             parameters['op'] = args.operation.replace('-', '_')
+            from .policy import context_defaults
+            parameters=context_defaults(store,parameters)
             result = context_action(store,parameters,origin='cli')
             # JSON mode reports the exact rendered evidence too; do not bypass
             # acknowledgement or count an unreturned full result as emitted.
@@ -388,6 +412,12 @@ def main(argv=None) -> int:
             return 0
         if args.action == 'stats':
             _json(store.stats())
+            return 0
+        if args.action == 'dashboard':
+            from .dashboard import dashboard,render_dashboard
+            result=dashboard(store,session_id=args.session_id,epoch=args.epoch,
+                             session_paths=args.session,baseline_paths=args.baseline_session)
+            _json(result) if args.json else print(render_dashboard(result),end='')
             return 0
         if args.action == 'report':
             from .report import usage_report

@@ -81,7 +81,7 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
     command = tool_input.get("command")
     stdout = response.get("stdout")
     if (not isinstance(command, str) or not _noisy_command(command)
-            or not isinstance(stdout, str) or len(stdout) <= max_chars
+            or not isinstance(stdout, str)
             or not isinstance(response.get("stderr"), str)
             or response.get("interrupted") is not False
             or response.get("isImage", False) is not False
@@ -101,6 +101,11 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
         Path(cwd).resolve(strict=True).relative_to(project)
         from .policy import effective
         policy = effective(project)
+        from .budget import TokenBudget
+        meter=TokenBudget(policy['token_budget'],adaptive=policy['adaptive'])
+        cap=meter.char_limit(max_chars,operation='run',minimum=640)
+        if len(stdout)<=cap:
+            return {}
         store = Store(project, state_dir=state_dir)
         raw_ref = store.save(raw, kind="claude-hook-json", metadata={
             "tool_use_id": payload.get("tool_use_id"),
@@ -108,12 +113,19 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
             "complete_received_payload": True,
         })
         notice = f"\n[Raw Claude hook JSON: {raw_ref}]\n"
-        view = compact(stdout, store=store, max_chars=max_chars - len(notice),
-                       kind="claude-bash-output", metadata={"raw_hook_ref": raw_ref, "command": command},
-                       progressive=policy['adaptive'])
+        def render(target):
+            return compact(stdout,store=store,max_chars=target-len(notice),kind='claude-bash-output',
+                           metadata={'raw_hook_ref':raw_ref,'command':command},progressive=policy['adaptive'])
+        view=render(cap)
+        preferred=meter.char_limit(max_chars,strategy=view.strategy,exit_code=0,minimum=640)
+        if preferred<cap:
+            view=render(preferred)
         if not view.changed:
             return {}
-        text = view.text + notice
+        text,measurement=meter.finish(view.text+notice)
+        if measurement:
+            measurement['original_tokens']=meter.count(stdout)
+            measurement['original_basis']='received hook stdout'
         if (len(text) > max_chars and not view.budget_exceeded) or len(text) >= len(stdout):
             return {}
         replacement = deepcopy(response)
@@ -122,6 +134,7 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
             "operation": "claude_hook",
             "session_id": payload.get("session_id") if isinstance(payload.get("session_id"),str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}",payload["session_id"]) else None,
             "epoch": None, "origin":"claude_hook", "profile":policy["profile"],
+            "token_measurement":measurement,
             "command_family": command_family(shlex.split(command)),
             "strategy": view.strategy,
             "capture_complete": None,  # Host may already have truncated its response.

@@ -75,6 +75,7 @@ def context_defaults(store,args):
     from .sessions import resolve_scope
     result=dict(args)
     policy=effective(store.root,result.get('profile'))
+    result.setdefault('profile',policy['profile'])
     op=result.get('op')
     if op in ('files','search','outline','inspect_symbol','index','diagnostics'):
         result.setdefault('adaptive',policy['adaptive'])
@@ -86,3 +87,15 @@ def context_defaults(store,args):
     if sid is not None:
         result.update(session_id=sid,epoch=epoch)
     return result
+
+
+def discover_root(cwd):
+    """Find the nearest configured project without crossing a nested Git root."""
+    cwd=Path(cwd).resolve()
+    for root in (cwd,*cwd.parents):
+        marker=root/CONFIG
+        if marker.exists() or marker.is_symlink() or marker.parent.is_symlink():
+            return root
+        if (root/'.git').exists() or (root/'.git').is_symlink():
+            break
+    return cwd

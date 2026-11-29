@@ -129,7 +129,8 @@ def _trial(config, launcher, output, pair, arm):
         # Harness capture is separate from the application's local ledger.
         capture = Store(checkout,directory/'harness-state')
         cache_home = directory/'local-cache'
-        env = {**os.environ, 'LEANCONTEXT_CACHE_HOME':str(cache_home)}
+        env = {**{k:v for k,v in os.environ.items() if k not in ('LEANCONTEXT_SESSION_ID','LEANCONTEXT_EPOCH')},
+               'LEANCONTEXT_CACHE_HOME':str(cache_home)}
         agent_argv = [config['prompt'] if arg=='{prompt}' else arg for arg in config['agent_argv']]
         result = run_command(agent_argv,store=capture,cwd=checkout,timeout=config['timeout'],
                              max_chars=1200,strategy='generic',env=env)
