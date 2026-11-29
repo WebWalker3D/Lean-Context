@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add a local `report` command for gross and net capture payload savings, recall overhead, expansion counts, per-command/strategy breakdowns, and explicitly labeled token estimates.
+- Record allowlisted command families, actual strategy, capture completeness, and artifact references; preserve legacy ledger compatibility.
+- Optionally include observed provider usage and a baseline comparison using explicitly supplied session logs.
+- Integrate contributor PR #2's lazy generic compaction with exact candidate-cost checks and golden/recovery regressions.
+
 ## 0.2.0 — 2026-11-25
 
 - Index every identified pytest failure/error, including setup, teardown, and collection records.

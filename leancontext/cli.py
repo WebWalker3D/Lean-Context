@@ -91,6 +91,12 @@ def make_parser():
     hook.add_argument('--state-dir', type=Path)
     stats = sub.add_parser('stats', help='Local payload accounting; not provider cost or quota')
     _location(stats)
+    report = sub.add_parser('report', help='Local net payload savings by command/strategy, plus optional observed session usage')
+    _location(report)
+    report.add_argument('--session', type=Path, nargs='+', action='extend', default=[],
+                        help='Explicit treatment session JSONL files (including subagents)')
+    report.add_argument('--baseline-session', type=Path, nargs='+', action='extend', default=[],
+                        help='Explicit comparable baseline session JSONL files; requires --session')
     audit = sub.add_parser('audit', help='Read explicit Codex/Claude session JSONL paths')
     audit.add_argument('paths', nargs='+', type=Path)
     compare = sub.add_parser('compare', help='Compare two audit JSON reports; never infer quota or money')
@@ -246,6 +252,10 @@ def main(argv=None) -> int:
             return 0
         if args.action == 'stats':
             _json(store.stats())
+            return 0
+        if args.action == 'report':
+            from .report import usage_report
+            _json(usage_report(store, session_paths=args.session, baseline_paths=args.baseline_session))
             return 0
         if args.action == 'worker':
             from .worker import ask_worker

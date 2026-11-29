@@ -41,6 +41,35 @@ class CLITests(unittest.TestCase):
         self.assertEqual(r.returncode,1,r.stderr)
         self.assertIn('exit=4',r.stdout)
 
+    def test_report_includes_capture_recall_and_optional_session_comparison(self):
+        state = self.root / 'state'
+        r = self.run_cli('run', '--root', self.root, '--state-dir', state,
+                         '--strategy', 'generic', '--json', '--',
+                         sys.executable, '-c', 'print("progress\\n" * 1000)')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        result = json.loads(r.stdout)
+        r = self.run_cli('recall', result['stdout_ref'], '--root', self.root,
+                         '--state-dir', state, '--lines', '2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        before, after = self.root / 'before.jsonl', self.root / 'after.jsonl'
+        for path, name, tokens in ((before, 'baseline', 200), (after, 'treated', 100)):
+            rows = [
+                {'type': 'thread.started', 'thread_id': name},
+                {'type': 'turn.completed', 'usage': {
+                    'input_tokens': tokens, 'cached_input_tokens': 0, 'output_tokens': 20}},
+            ]
+            path.write_text('\n'.join(json.dumps(row) for row in rows) + '\n')
+        r = self.run_cli('report', '--root', self.root, '--state-dir', state,
+                         '--session', after, '--baseline-session', before)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        report = json.loads(r.stdout)
+        self.assertEqual(report['total']['captures'], 1)
+        self.assertEqual(report['total']['recovery_calls'], 1)
+        self.assertGreater(report['by_strategy']['generic']['recovery_bytes'], 0)
+        self.assertEqual(report['by_command']['python']['captures'], 1)
+        self.assertEqual(report['observed_session_usage']['totals']['input_tokens'], 100)
+        self.assertEqual(report['session_comparison']['metrics']['input_tokens']['reduction_pct'], 50)
+
     def test_help_and_version(self):
         r=self.run_cli('--help')
         self.assertEqual(r.returncode,0,r.stderr)

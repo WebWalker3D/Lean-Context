@@ -271,6 +271,37 @@ replace, or alter any of your models or their memory systems.
 
 ## Measure the right thing
 
+### Local usage report (unreleased source)
+
+Run from the updated source tree or an installation built from it:
+
+```bash
+python3 -m leancontext report --root /path/to/project
+python3 -m leancontext report --root /path/to/project --session treated.jsonl --baseline-session baseline.jsonl
+```
+
+The JSON report summarizes observed captures, original/returned bytes, gross
+and net payload savings after all recorded recall/diagnostics calls, expansion
+counts, and breakdowns by command family and actual compression strategy.
+Negative savings are retained; a zero baseline has no reduction percentage.
+The signed estimated net token count is **bytes divided by four**, a rough
+heuristic, not a model tokenizer or billed tokens. Recall shared between
+different command families or strategies is charged globally and not guessed
+into a group. The report does not scan raw artifacts or infer labels from
+mutable metadata. Old ledger entries without labels remain in an unknown
+bucket; missing counts and incomplete captures are disclosed.
+
+New events record allowlisted command families (not arbitrary arguments or
+paths) and artifact references for recall attribution. Direct/bypassed commands
+are not observed. Source and worker output without a paired baseline is shown
+separately; JSON/protocol framing, context replays and model instructions are
+outside local payload accounting. No telemetry, credentials, new dependencies,
+or model requests are required. Optional explicit session files reuse the
+existing auditor and comparison logic; the ledger and observed provider usage
+are separate measurements, not additive.
+
+The released 0.2.0 zipapp and wheel do not yet contain this command.
+
 ```bash
 python3 /absolute/path/leancontext.pyz stats --root /path/to/project
 python3 /absolute/path/leancontext.pyz audit /path/to/baseline-session.jsonl > before.json

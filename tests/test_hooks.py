@@ -60,6 +60,11 @@ class ClaudeHookTests(unittest.TestCase):
         Store = importlib.import_module("leancontext.store").Store
         stored = Store(self.root, state_dir=self.state).read(raw_match.group(1))
         self.assertEqual(json.loads(stored), original)
+        from leancontext.report import usage_report
+        report = usage_report(Store(self.root, state_dir=self.state))
+        self.assertEqual(report['by_command']['pytest']['captures'], 1)
+        self.assertGreater(report['total']['gross_bytes_avoided'], 0)
+        self.assertEqual(report['coverage']['unknown_capture_completeness'], 1)
 
     def test_noop_shapes_and_events_never_create_an_archive(self):
         variants = []

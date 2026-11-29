@@ -12,6 +12,7 @@ import threading
 import time
 
 from .compact import compact
+from .report import command_family
 from .store import Store
 
 
@@ -154,7 +155,10 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                    kind='command-result', metadata=result_meta, strategy=strategy)
     result_text = header + view.text + footer
     # This local ledger includes preview/reference overhead and retrieval events.
-    store.record({'operation': 'run', 'original_chars': len(body),
+    store.record({'operation': 'run', 'command_family': command_family(argv),
+                  'strategy': view.strategy, 'capture_complete': not (timed_out or limited.is_set()),
+                  'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, view.diagnostic_ref],
+                  'original_chars': len(body),
                   'emitted_chars': len(result_text), 'original_bytes': len(stdout)+len(stderr),
                   'emitted_bytes': len(result_text.encode('utf-8')),
                   'exit_code': exit_code, 'result_ref': raw_ref,

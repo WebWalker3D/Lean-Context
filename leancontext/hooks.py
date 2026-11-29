@@ -8,6 +8,7 @@ import re
 import shlex
 
 from .compact import compact
+from .report import command_family
 from .store import Store
 
 
@@ -114,6 +115,10 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
         replacement["stdout"] = text
         store.record({
             "operation": "claude_hook",
+            "command_family": command_family(shlex.split(command)),
+            "strategy": view.strategy,
+            "capture_complete": None,  # Host may already have truncated its response.
+            "artifact_refs": [raw_ref, view.ref, view.diagnostic_ref],
             "raw_hook_ref": raw_ref,
             "ref": view.ref,
             "original_chars": len(stdout),
