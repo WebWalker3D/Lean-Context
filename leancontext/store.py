@@ -117,13 +117,10 @@ class Store:
         counts = {'events': 0, 'original_chars': 0, 'emitted_chars': 0,
                   'original_bytes': 0, 'emitted_bytes': 0, 'recovery_calls': 0}
         warnings = []
-        for p in (self.base / 'events').glob('*.json'):
-            if p.is_symlink():
-                continue
-            try:
-                e = json.loads(p.read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                warnings.append(f'Unreadable event: {p.name}')
+        from .ledger import iter_events
+        for name,e in iter_events(self):
+            if e is None:
+                warnings.append(f'Unreadable event or pack: {name}')
                 continue
             counts['events'] += 1
             for k in ('original_chars', 'emitted_chars', 'original_bytes', 'emitted_bytes'):

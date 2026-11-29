@@ -153,6 +153,15 @@ def make_parser():
     _location(session)
     session.add_argument('operation', choices=['start','status','list','reset','end'])
     session.add_argument('--id', dest='session_id')
+    storage = sub.add_parser('storage', help='Inspect and explicitly maintain local evidence, ledger and index')
+    _location(storage)
+    storage.add_argument('operation', choices=['status','configure','clean','compact'])
+    storage.add_argument('--max-mb', type=int)
+    storage.add_argument('--retain-days', type=int)
+    storage.add_argument('--index-days', type=int)
+    storage.add_argument('--ledger-days', type=int)
+    storage.add_argument('--to-limit', action='store_true', help='Select oldest eligible entries only until the configured size limit; respect retention')
+    storage.add_argument('--apply', action='store_true', help='Apply cleanup/packing/configuration; default is review only')
     stats = sub.add_parser('stats', help='Local payload accounting; not provider cost or quota')
     _location(stats)
     report = sub.add_parser('report', help='Local net payload savings by command/strategy, plus optional observed session usage')
@@ -277,11 +286,30 @@ def main(argv=None) -> int:
             result = benchmark(args.manifest, args.output, _launcher(), apply=args.apply)
             _json(result)
             return 0
+        if args.action == 'storage' and args.operation == 'configure':
+            from .policy import configure
+            settings={k:v for k,v in vars(args).items() if k in ('max_mb','retain_days','index_days','ledger_days') and v is not None}
+            if not settings:
+                raise ValueError('Supply at least one storage policy setting')
+            _json(configure(args.root,storage=settings,dry_run=not args.apply))
+            return 0
         if args.action == 'profile':
             from .policy import configure, effective
             _json(configure(args.root,profile=args.name,dry_run=args.dry_run) if args.name else effective(args.root))
             return 0
         store = Store(args.root, args.state_dir)
+        if args.action == 'storage':
+            from .storage import storage_status,cleanup,compact_storage
+            if any(getattr(args,k) is not None for k in ('max_mb','retain_days','index_days','ledger_days')):
+                raise ValueError('Storage settings belong to storage configure')
+            if args.operation=='status':
+                result=storage_status(store)
+            elif args.operation=='clean':
+                result=cleanup(store,apply=args.apply,to_limit=args.to_limit)
+            else:
+                result=compact_storage(store,apply=args.apply)
+            _json(result)
+            return 2 if args.apply and result.get('blocked') else 0
         if args.action == 'session':
             from .sessions import change_session
             _json(change_session(store,args.operation,args.session_id))
@@ -372,23 +400,10 @@ def main(argv=None) -> int:
             _json(result) if args.json else print(result['text'])
             return 0
         if args.action == 'prune':
-            if not 0 <= args.days <= 36500:
-                raise ValueError('days must be 0–36500')
-            cutoff = time.time()-args.days*86400
-            selected = []
-            for f in (store.base/'artifacts').glob('*.json'):
-                if f.is_symlink() or f.stat().st_mtime >= cutoff:
-                    continue
-                selected.append(f.stem)
-            for ref in selected:
-                if args.apply:
-                    for ext in ('.gz','.json'):
-                        p=store._path(ref,ext)
-                        if p.exists():
-                            p.unlink()
-            _json({'dry_run':not args.apply,'artifacts':len(selected),'days':args.days,
-                   'warning':'Pruned references cannot be recalled in existing conversations.', 'state_dir':str(store.base)})
-            return 0
+            from .storage import cleanup
+            result=cleanup(store,apply=args.apply,artifacts_only=True,days=args.days)
+            _json(result)
+            return 2 if args.apply and result.get('blocked') else 0
         return 0
     except BrokenPipeError:
         return 0

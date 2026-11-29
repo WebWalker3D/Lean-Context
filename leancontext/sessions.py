@@ -62,6 +62,14 @@ def list_sessions(store):
 
 
 def change_session(store,action,session_id=None):
+    if action in ('list','status'):
+        return _change_session(store,action,session_id)
+    from .maintenance import maintenance_guard
+    with maintenance_guard(store):
+        return _change_session(store,action,session_id)
+
+
+def _change_session(store,action,session_id=None):
     if action=='list':
         return list_sessions(store)
     if session_id is None:

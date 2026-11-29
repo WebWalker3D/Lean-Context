@@ -94,6 +94,9 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=(),
     source_refs = set()
     context_ops = defaultdict(_bucket)
     operations = defaultdict(int)
+    origins = defaultdict(int)
+    profiles = defaultdict(int)
+    automatic_baselines = 0
     token_counts = defaultdict(lambda: {'measured_events':0,'emitted_tokens':0,'original_measured_events':0,'original_tokens':0})
     deduplicated = 0
     commands, strategies = defaultdict(_bucket), defaultdict(_bucket)
@@ -105,15 +108,9 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=(),
                     recovery_without_byte_count=0, other_events=0,
                     other_emitted_bytes=0, unpaired_capture_emitted_bytes=0)
     warnings = []
-    for path in sorted((store.base / 'events').glob('*.json')):
-        if path.is_symlink():
-            coverage['unreadable_events'] += 1
-            continue
-        try:
-            event = json.loads(path.read_text(encoding='utf-8'))
-            if not isinstance(event, dict):
-                raise ValueError('Event is not an object')
-        except (OSError, ValueError, RecursionError):
+    from .ledger import iter_events
+    for _,event in iter_events(store):
+        if event is None:
             coverage['unreadable_events'] += 1
             continue
         if not event.get('session_id'):
@@ -127,6 +124,11 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=(),
         if isinstance(operation, str) and len(operation) <= 64:
             operations[operation] += 1
         deduplicated += event.get('evidence_deduplicated') is True
+        automatic_baselines += event.get('automatic_baseline') is True
+        origin=event.get('origin')
+        origins[origin if origin in ('runner','cli','mcp','claude_hook') else 'unknown']+=1
+        profile=event.get('profile')
+        profiles[profile if profile in ('conservative','balanced','aggressive') else 'unknown']+=1
         measurement = event.get('token_measurement')
         if isinstance(measurement, dict) and measurement.get('method') in (
                 'exact o200k_base BPE','exact cl100k_base BPE','estimate: ceil(UTF-8 bytes / 4)'):
@@ -216,6 +218,9 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=(),
         'session_filter': {'session_id':session_id,'epoch':epoch},
         'operations': dict(sorted(operations.items())),
         'deduplicated_events': deduplicated,
+        'automatic_baseline_events':automatic_baselines,
+        'by_origin':dict(sorted(origins.items())),
+        'by_profile':dict(sorted(profiles.items())),
         'source_context': {'measurement':'Compared with the ordinary returned source view, not full native source reads; per-operation values exclude unattributed recovery.',
                            'total': _finish(source), 'by_operation': {k:_finish(v) for k,v in sorted(context_ops.items())}},
         'token_measurements_by_method': dict(sorted(token_counts.items())),
