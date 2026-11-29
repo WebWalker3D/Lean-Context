@@ -36,6 +36,19 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('timeout', r.text.lower())
         self.assertIn('begin', self.store.read(r.stdout_ref))
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process-group semantics')
+    def test_group_exit_race_is_reaped_but_real_permission_error_is_not_hidden(self):
+        from unittest.mock import Mock, patch
+        from leancontext.runner import _kill_group
+        process = Mock(pid=123)
+        process.poll.return_value = 0
+        with patch('leancontext.runner.os.killpg', side_effect=[PermissionError(), ProcessLookupError()]) as kill:
+            _kill_group(process)
+            self.assertEqual(kill.call_count, 2)
+        with patch('leancontext.runner.os.killpg', side_effect=PermissionError()):
+            with self.assertRaises(PermissionError):
+                _kill_group(process)
+
     def test_binary_output_exactly_recoverable(self):
         r = run_command([sys.executable, '-c', 'import os; os.write(1,b"\\xff\\x00data")'], store=self.store)
         self.assertEqual(self.store.read_bytes(r.stdout_ref), b'\xff\x00data')

@@ -15,6 +15,9 @@ class ProjectInstallTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "project with spaces"
         self.root.mkdir()
+        # Installer canonicalizes project roots; macOS aliases /var and Windows
+        # temporary directories may use an 8.3 spelling before resolution.
+        self.root = self.root.resolve()
         self.launcher = ["/opt/python 3/bin/python3", "/tools/lean context.pyz"]
         try:
             self.setup = importlib.import_module("leancontext.install").setup_project

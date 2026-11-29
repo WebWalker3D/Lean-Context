@@ -110,6 +110,9 @@ def execute_fixture(directory: Path, mode: str = 'grouped',
                     python: str = sys.executable) -> subprocess.CompletedProcess[str]:
     """Run one controlled pytest invocation; no project plugins/configuration."""
     directory.mkdir(parents=True, exist_ok=True)
+    # Keep the working directory and explicit pytest config on the same
+    # canonical root (not /var vs /private/var, or a Windows short path).
+    directory = directory.resolve()
     (directory / 'test_regression.py').write_text(fixture_source(mode), encoding='utf-8')
     config = directory / 'pytest.ini'
     config.write_text('[pytest]\n', encoding='utf-8')

@@ -41,10 +41,21 @@ class RunResult:
 
 def _kill_group(process: subprocess.Popen) -> None:
     try:
-        if os.name == 'posix':
-            os.killpg(process.pid, signal.SIGKILL)
-        else:
+        if os.name != 'posix':
             process.kill()
+            return
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except PermissionError:
+            # Darwin can report EPERM for a group whose leader just exited.
+            # Reap the leader and retry: a missing group is benign, but a
+            # still-existing, unsignalable group must remain an actual error.
+            if process.poll() is None:
+                try:
+                    process.wait(timeout=0.1)
+                except subprocess.TimeoutExpired:
+                    raise PermissionError('Could not terminate live process group') from None
+            os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
 
