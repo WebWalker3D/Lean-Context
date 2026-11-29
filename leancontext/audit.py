@@ -93,7 +93,10 @@ def _usage_metrics(data: dict, *, claude: bool, warnings: list[str],
         cached = (_counter(data, "cached_input_tokens", warnings, where)
                   if "cached_input_tokens" in data
                   else _counter(details, "cached_tokens", warnings, where))
-        created = _counter(details, "cache_write_tokens", warnings, where)
+        # codex-cli 0.17x reports cache writes as a top-level turn counter.
+        created = (_counter(data, "cache_write_input_tokens", warnings, where)
+                   if "cache_write_input_tokens" in data
+                   else _counter(details, "cache_write_tokens", warnings, where))
         reasoning = (_counter(data, "reasoning_output_tokens", warnings, where)
                      if "reasoning_output_tokens" in data
                      else _counter(output_details, "reasoning_tokens", warnings, where))
@@ -204,6 +207,10 @@ def _parse_file(path: Path, warnings: list[str]) -> tuple[list[_Usage], dict]:
                     identity = _text(message.get("id"))
                     row_model = _text(message.get("model")) or row_model
                     row_provider = _text(record.get("provider")) or "anthropic"
+                elif kind == "result" and isinstance(record.get("usage"), dict):
+                    # Claude's final session summary repeats the per-message
+                    # usage already counted above; adding it would double-count.
+                    continue
                 else:
                     message = record.get("message")
                     message = message if isinstance(message, dict) else {}

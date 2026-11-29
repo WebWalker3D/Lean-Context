@@ -6,11 +6,13 @@ import os
 from pathlib import Path, PurePosixPath
 import random
 import re
+import shutil
 import subprocess
 import time
 
 from .audit import audit_paths, compare_reports, METRICS
 from .install import setup_project, _checked_path
+from .policy import PROFILES, effective
 from .report import usage_report
 from .runner import run_command
 from .store import Store, _atomic
@@ -45,7 +47,9 @@ def _config(manifest):
     if not isinstance(obj,dict):
         raise ValueError('Benchmark manifest must be an object')
     allowed = {'repo','commit','agent','agent_argv','verify_argv','prompt','repetitions','seed',
-               'timeout','verify_timeout','session_logs','stdout_is_session','claude_hooks','settings'}
+               'timeout','verify_timeout','session_logs','stdout_is_session','claude_hooks','settings',
+               'profile','treatment_launcher','verify_outside_worktree','workload','worktree_root',
+               'treatment_argv','env'}
     if set(obj)-allowed:
         raise ValueError('Unknown benchmark manifest keys: '+', '.join(sorted(set(obj)-allowed)))
     root = Path(obj['repo']).expanduser().resolve(strict=True)
@@ -73,6 +77,33 @@ def _config(manifest):
             raise ValueError(f'{field} must be boolean')
     if obj.get('claude_hooks') and obj['agent'] != 'claude':
         raise ValueError('Claude hooks are only supported in Claude treatment')
+    if type(obj.get('verify_outside_worktree',False)) is not bool:
+        raise ValueError('verify_outside_worktree must be boolean')
+    profile = obj.get('profile')
+    if profile is not None and profile not in PROFILES:
+        raise ValueError('profile must be one of: '+', '.join(PROFILES))
+    extra_env = obj.get('env',{})
+    if (not isinstance(extra_env,dict) or len(extra_env)>32
+            or any(not isinstance(k,str) or not re.fullmatch(r'[A-Z_][A-Z0-9_]{0,63}',k) or k.startswith('LEANCONTEXT_')
+                   or not isinstance(v,str) or '\0' in v or len(v)>4096 for k,v in extra_env.items())):
+        raise ValueError('env must map up to 32 uppercase names (not LEANCONTEXT_*) to strings')
+    if 'worktree_root' in obj and (not isinstance(obj['worktree_root'],str)
+                                   or not Path(obj['worktree_root']).is_absolute()):
+        raise ValueError('worktree_root must be an absolute path')
+    if 'treatment_launcher' in obj:
+        _argv(obj['treatment_launcher'],'treatment_launcher')
+    # Host-specific activation arguments (for example a CLI override that
+    # registers the project MCP server where the host ignores untrusted
+    # project config). They replace one whole {treatment_args} argument in
+    # treatment and are removed entirely in baseline.
+    if 'treatment_argv' in obj:
+        _argv(obj['treatment_argv'],'treatment_argv')
+        if args.count('{treatment_args}') != 1:
+            raise ValueError('treatment_argv requires exactly one {treatment_args} argument in agent_argv')
+    elif '{treatment_args}' in args:
+        raise ValueError('{treatment_args} requires treatment_argv')
+    if any('{prompt}' in a and a != '{prompt}' for a in args):
+        raise ValueError('{prompt} must be a whole argument')
     return {**obj, 'repo':str(root), 'commit':commit.lower(), 'agent_argv':args,
             'verify_argv':verify,'session_logs':logs,
             'repetitions':_bounded_int(obj.get('repetitions',2),'repetitions',1,20),
@@ -92,6 +123,132 @@ def _check_unintegrated(root):
             raise ValueError(f'Cannot establish untreated baseline: {name}')
         if 'leancontext' in path.read_text(encoding='utf-8').casefold():
             raise ValueError(f'Frozen project already references LeanContext in {name}; choose an untreated commit')
+
+
+# Variables that tie a child CLI to the session that launched the benchmark
+# (for example Claude Code's messaging socket or selected effort). Values are
+# never recorded; only the dropped names are.
+_HOST_SESSION_NAMES = {'CLAUDECODE','CLAUDE_PID','CLAUDE_EFFORT','CODEX_THREAD_ID',
+                       'CODEX_SANDBOX','CODEX_SANDBOX_NETWORK_DISABLED',
+                       'LEANCONTEXT_SESSION_ID','LEANCONTEXT_EPOCH','LEANCONTEXT_CACHE_HOME'}
+_HOST_SESSION_KEEP = {'CLAUDE_CODE_USE_BEDROCK','CLAUDE_CODE_USE_VERTEX'}
+
+
+def _trial_env(cache_home, extra=None):
+    dropped = sorted(k for k in os.environ if k in _HOST_SESSION_NAMES
+                     or (k.startswith('CLAUDE_CODE_') and k not in _HOST_SESSION_KEEP))
+    env = {k:v for k,v in os.environ.items() if k not in dropped}
+    # Identical for both arms: documented environment controls.
+    env.update(extra or {})
+    env['LEANCONTEXT_CACHE_HOME'] = str(cache_home)
+    return env, [k for k in dropped if k != 'LEANCONTEXT_CACHE_HOME']
+
+
+def _substitute(argv, values, extra=()):
+    out = []
+    for arg in argv:
+        if arg == '{prompt}':
+            out.append(values['{prompt}'])
+            continue
+        if arg == '{treatment_args}':
+            out.extend(_substitute(list(extra),values))
+            continue
+        for key, value in values.items():
+            if key != '{prompt}':
+                arg = arg.replace(key, value)
+        out.append(arg)
+    return out
+
+
+# Invocation patterns, not path substrings: a worktree or cache path may
+# itself contain the word, which would otherwise count every baseline call.
+_LEAN_INVOCATION = re.compile(
+    r'leancontext\.pyz|leancontext_launcher\.py|-m\s+leancontext\b|'
+    r'(?:^|[\s;&|(\'"`/])leancontext\s+(?:run|context|recall|recall-many|profile|session|report|'
+    r'audit|known-ref|dashboard|doctor|serve)\b', re.I)
+_LEAN_RECALL = re.compile(r'\brecall(?:[-_]many)?\b')
+
+
+def _tool_target(name, payload):
+    """Classify one tool call as LeanContext activity, never copying its text."""
+    text = json.dumps(payload, ensure_ascii=False) if payload is not None else ''
+    if name.startswith('mcp'):
+        lean = 'leancontext' in name.casefold()
+    else:
+        lean = bool(_LEAN_INVOCATION.search(text))
+    recall = lean and bool(_LEAN_RECALL.search(text))
+    return lean, recall
+
+
+def session_activity(path):
+    """Count tool calls and LeanContext adoption in a Claude or Codex JSONL stream.
+
+    Only names and counts are kept. Claude's final ``result`` record is read as
+    a cross-check of the per-message totals and is never added to them.
+    """
+    calls, seen = {}, set()
+    lean_calls = recall_calls = 0
+    lean_by_kind = {}
+    init = result = None
+    harness = None
+    with open(path,'rb') as stream:
+        for raw in stream:
+            try:
+                record = json.loads(raw)
+            except (ValueError, UnicodeError, RecursionError):
+                continue
+            if not isinstance(record,dict):
+                continue
+            kind = record.get('type')
+            found = []
+            if kind == 'system' and record.get('subtype') == 'init':
+                harness = 'claude'
+                init = {'model':record.get('model'),'permission_mode':record.get('permissionMode'),
+                        'claude_code_version':record.get('claude_code_version'),
+                        'tools':len(record.get('tools') or []),
+                        'mcp_servers':sorted((s.get('name'),s.get('status')) for s in record.get('mcp_servers') or []
+                                             if isinstance(s,dict))}
+            elif kind == 'assistant' and isinstance(record.get('message'),dict):
+                harness = 'claude'
+                for block in record['message'].get('content') or []:
+                    if isinstance(block,dict) and block.get('type') in ('tool_use','server_tool_use','mcp_tool_use'):
+                        found.append((block.get('id'), str(block.get('name')), block.get('input')))
+            elif kind == 'result':
+                usage = record.get('usage') if isinstance(record.get('usage'),dict) else {}
+                details = usage.get('output_tokens_details') if isinstance(usage.get('output_tokens_details'),dict) else {}
+                result = {'num_turns':record.get('num_turns'),'duration_ms':record.get('duration_ms'),
+                          'is_error':record.get('is_error'),'subtype':record.get('subtype'),
+                          'usage':{k:usage.get(k) for k in ('input_tokens','cache_creation_input_tokens',
+                                                             'cache_read_input_tokens','output_tokens')},
+                          'thinking_tokens':details.get('thinking_tokens')}
+            elif kind == 'item.completed' and isinstance(record.get('item'),dict):
+                harness = 'codex'
+                item = record['item']
+                itype = item.get('type')
+                if itype == 'command_execution':
+                    found.append((item.get('id'),'shell',{'command':item.get('command')}))
+                elif itype == 'mcp_tool_call':
+                    found.append((item.get('id'),f"mcp:{item.get('server')}:{item.get('tool')}",
+                                  {'arguments':item.get('arguments')}))
+                elif itype in ('file_change','web_search','todo_list'):
+                    found.append((item.get('id'),itype,None))
+            for ident, name, payload in found:
+                if ident is not None and ident in seen:
+                    continue
+                if ident is not None:
+                    seen.add(ident)
+                bucket = 'mcp' if name.startswith('mcp') else name
+                calls[bucket] = calls.get(bucket,0)+1
+                lean, recall = _tool_target(name, payload)
+                if lean:
+                    lean_calls += 1
+                    kind_name = 'mcp' if name.startswith('mcp') else 'shell'
+                    lean_by_kind[kind_name] = lean_by_kind.get(kind_name,0)+1
+                if recall:
+                    recall_calls += 1
+    return {'harness':harness,'tool_calls':sum(calls.values()),'tool_calls_by_kind':dict(sorted(calls.items())),
+            'leancontext_calls':lean_calls,'leancontext_calls_by_kind':dict(sorted(lean_by_kind.items())),
+            'leancontext_recall_calls':recall_calls,'claude_init':init,'claude_result':result}
 
 
 def _copy_session(root, name, dest):
@@ -114,24 +271,46 @@ def _trial(config, launcher, output, pair, arm):
     directory = output/f'pair-{pair:02d}-{arm}'
     directory.mkdir(mode=0o700)
     repo = Path(config['repo'])
-    checkout = directory/'worktree'
+    if config.get('worktree_root'):
+        # A neutral, arm-free path: agents must not learn their arm from cwd.
+        neutral = Path(config['worktree_root'])/os.urandom(6).hex()
+        neutral.mkdir(parents=True,mode=0o700)
+        checkout = neutral/Path(config['repo']).name
+        private = neutral/'harness'
+    else:
+        checkout = directory/'worktree'
+        private = directory
+
     trial = {'pair':pair,'arm':arm,'agent_exit':None,'verify_exit':None,'passed':False,
              'wall_seconds':None,'agent_seconds':None,'verify_seconds':None,
-             'observed_usage':None,'warnings':[],'cleanup_ok':False}
+             'observed_usage':None,'activity':None,'profile':None,'warnings':[],'cleanup_ok':False}
     created = False
     started = time.monotonic()
     try:
         _git(repo,'worktree','add','--detach',str(checkout),config['commit'])
         created = True
         _check_unintegrated(checkout)
+        if private != directory:
+            private.mkdir(mode=0o700)
+        mcp_config = private/'no-mcp.json'
         if arm=='treatment':
-            setup_project(checkout,config['agent'],launcher,hooks=config.get('claude_hooks',False))
+            setup_project(checkout,config['agent'],config.get('treatment_launcher') or launcher,
+                          hooks=config.get('claude_hooks',False),profile=config.get('profile'))
+            trial['profile'] = effective(checkout)['profile']
+            if config['agent']=='claude':
+                mcp_config = checkout/'.mcp.json'
+        if mcp_config.parent == private:
+            _atomic(mcp_config,b'{"mcpServers": {}}\n')
         # Harness capture is separate from the application's local ledger.
         capture = Store(checkout,directory/'harness-state')
-        cache_home = directory/'local-cache'
-        env = {**{k:v for k,v in os.environ.items() if k not in ('LEANCONTEXT_SESSION_ID','LEANCONTEXT_EPOCH')},
-               'LEANCONTEXT_CACHE_HOME':str(cache_home)}
-        agent_argv = [config['prompt'] if arg=='{prompt}' else arg for arg in config['agent_argv']]
+        cache_home = private/'local-cache'
+        cache_home.mkdir(mode=0o700)
+        env, dropped = _trial_env(cache_home,config.get('env'))
+        trial['dropped_host_env'] = dropped
+        values = {'{prompt}':config['prompt'],'{worktree}':str(checkout),
+                  '{mcp_config}':str(mcp_config),'{cache_home}':str(cache_home)}
+        agent_argv = _substitute(config['agent_argv'],values,
+                                 config.get('treatment_argv',()) if arm=='treatment' else ())
         result = run_command(agent_argv,store=capture,cwd=checkout,timeout=config['timeout'],
                              max_chars=1200,strategy='generic',env=env)
         trial['agent_exit'] = result.exit_code
@@ -142,7 +321,8 @@ def _trial(config, launcher, output, pair, arm):
         _atomic(directory/'agent.stderr.txt',capture.read_bytes(result.stderr_ref))
         # Always grade the resulting checkout, even if the agent failed.
         try:
-            verify = run_command(config['verify_argv'],store=capture,cwd=checkout,
+            verify_cwd = directory if config.get('verify_outside_worktree') else checkout
+            verify = run_command(_substitute(config['verify_argv'],values),store=capture,cwd=verify_cwd,
                                  timeout=config['verify_timeout'],max_chars=1200,strategy='generic',env=env)
             trial['verify_exit'] = verify.exit_code
             trial['verify_seconds'] = verify.elapsed_seconds
@@ -161,10 +341,27 @@ def _trial(config, launcher, output, pair, arm):
                 trial['warnings'].append(f'Explicit session log {i} unavailable: {exc}')
         if session_paths:
             trial['observed_usage'] = audit_paths(session_paths)
+            try:
+                trial['activity'] = session_activity(session_paths[0])
+            except OSError as exc:
+                trial['warnings'].append(f'Session activity unavailable: {exc}')
         else:
             trial['warnings'].append('No recognized session sources supplied; provider usage remains unknown.')
         trial['local_ledger'] = usage_report(Store(checkout, Store.default_state_dir(checkout,cache_home=cache_home)))
+        # Some hosts start MCP servers with a reduced environment, so their
+        # ledger lands in the user's default cache. Each worktree path is new,
+        # so that namespace belongs to this trial: move it into the trial.
+        default_cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home()/'.cache')
+        external = Store.default_state_dir(checkout,cache_home=default_cache)
+        if external.is_dir() and not external.is_symlink():
+            moved = directory/'external-cache'/'leancontext'/external.name
+            moved.parent.mkdir(parents=True,mode=0o700)
+            shutil.move(str(external),str(moved))
+            trial['external_ledger'] = usage_report(Store(checkout,moved))
         # Retain tracked diff and untracked path status for later inspection.
+        # Record new files as intent-to-add so the retained patch includes them.
+        run_command(['git','add','-A','--intent-to-add'],store=capture,cwd=checkout,timeout=30,
+                    max_chars=1200,strategy='generic',env=env)
         for filename, argv in (('tracked.diff',['git','diff','--binary','HEAD']),
                                ('worktree.status',['git','status','--porcelain=v1'])):
             try:
@@ -183,6 +380,13 @@ def _trial(config, launcher, output, pair, arm):
             try:
                 _git(repo,'worktree','remove','--force',str(checkout))
                 trial['cleanup_ok'] = True
+                if private != directory:
+                    # Keep the agent-visible private files with the trial.
+                    for name in ('no-mcp.json','local-cache'):
+                        if (private/name).exists():
+                            shutil.move(str(private/name),str(directory/name))
+                    private.rmdir()
+                    checkout.parent.rmdir()
             except (RuntimeError,OSError,subprocess.TimeoutExpired) as exc:
                 trial['warnings'].append(f'Worktree cleanup failed: {exc}')
         _write_json(directory/'trial.json',trial)
@@ -198,7 +402,12 @@ def _aggregate(trials):
         for metric in METRICS:
             values = [(t.get('observed_usage') or {}).get('totals',{}).get(metric) for t in rows]
             counters[metric] = sum(values) if rows and all(type(v) is int for v in values) else None
+        activity = [t.get('activity') or {} for t in rows]
+        tools = [a.get('tool_calls') for a in activity]
+        lean = [a.get('leancontext_calls') for a in activity]
         result[arm] = {'trials':len(rows),'passed':passed,
+                       'tool_calls':sum(tools) if rows and all(type(v) is int for v in tools) else None,
+                       'leancontext_calls':sum(lean) if rows and all(type(v) is int for v in lean) else None,
                        'pass_rate':passed/len(rows) if rows else None,
                        'wall_seconds':sum(t['wall_seconds'] for t in rows),
                        'observed_totals':counters,
