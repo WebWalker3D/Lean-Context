@@ -14,7 +14,7 @@ import shlex
 from .diagnostic_types import Diagnostic, DiagnosticReport
 from .store import Store
 
-STRATEGIES = ('auto', 'pytest', 'compiler', 'source', 'generic')
+STRATEGIES = ('auto', 'pytest', 'compiler', 'structured', 'source', 'generic')
 
 
 def validate_target(max_chars: int) -> None:
@@ -70,6 +70,9 @@ def analyze(text: str, *, strategy: str = 'auto', metadata: dict | None = None) 
         if (report is not None and report.strategy == 'test-success' and
                 (meta.get('timed_out') or meta.get('output_limited') or meta.get('exit_code', 0) != 0)):
             report = None
+    if report is None and strategy in ('auto', 'structured'):
+        from .structured import parse_structured
+        report = parse_structured(text, metadata)
     if report is None and strategy in ('auto', 'compiler'):
         from .compiler_parser import parse_compiler
         report = parse_compiler(text)
@@ -110,10 +113,12 @@ def semantic_result(text: str, *, max_chars: int, **fields) -> dict:
 
 
 def render_report(report: DiagnosticReport, *, ref: str, max_chars: int = 6000,
-                  raw_ref: str | None = None) -> dict:
+                  raw_ref: str | None = None, progressive: bool = False) -> dict:
     validate_target(max_chars)
     groups = group_diagnostics(report.diagnostics)
     index = []
+    group_blocks = []
+    insertion = 0
     membership = {item.id: group for group, members in groups for item in members}
     if report.strategy == 'test-success':
         parts = ['[LeanContext test-success; progress and captured logs omitted]\n', report.summary.rstrip() + '\n']
@@ -132,17 +137,19 @@ def render_report(report: DiagnosticReport, *, ref: str, max_chars: int = 6000,
                          (f' ({item.phase})' if item.phase not in ('call', 'compile', 'unknown') else '') + '\n')
             index.append({'id': item.id, 'group': group, 'label': item.label,
                           'status': item.status, 'phase': item.phase})
+        insertion = len(parts)
         for group, members in groups:
             representative = members[0]
-            parts.append(f'\n{group}: {len(members)} record(s); representative {representative.id}\n')
+            block = [f'\n{group}: {len(members)} record(s); representative {representative.id}\n']
             if representative.traceback:
-                parts.append(representative.traceback)
+                block.append(representative.traceback)
                 if not representative.traceback.endswith('\n'):
-                    parts.append('\n')
+                    block.append('\n')
             else:
-                parts.append('No traceback available for this record in the captured output.\n')
+                block.append('No traceback available for this record in the captured output.\n')
                 if representative.message:
-                    parts.append(representative.message.rstrip() + '\n')
+                    block.append(representative.message.rstrip() + '\n')
+            group_blocks.append((group, ''.join(block)))
         if any(len(members) > 1 for _, members in groups):
             parts.append('\nGroups match observed signatures; a shared root cause is not proven.\n')
         parts.append('Repeated traces, progress and captured logs omitted; full per-record details remain available.\n')
@@ -158,10 +165,28 @@ def render_report(report: DiagnosticReport, *, ref: str, max_chars: int = 6000,
         raw_ref = raw_ref or ref
         parts.append(f'Artifact {raw_ref}. Recall logs: recall {raw_ref} --start 1 --lines 80 '
                      '(same project --root).\n')
+    deferred = []
+    if progressive and group_blocks:
+        notice = ('Progressive mode: {count} whole representative(s) deferred. '
+                  'Groups without a displayed representative can be retrieved by G ID via recall-many; '
+                  'the complete recognized index is above.\n')
+        reserve = len(notice.format(count=len(group_blocks)))
+        remaining = max_chars - sum(map(len, parts)) - reserve
+        selected = []
+        for group, block in group_blocks:
+            if len(block) <= remaining:
+                selected.append(block)
+                remaining -= len(block)
+            else:
+                deferred.append(group)
+        parts[insertion:insertion] = selected + [notice.format(count=len(deferred))]
+    else:
+        parts[insertion:insertion] = [block for _, block in group_blocks]
     return semantic_result(''.join(parts), max_chars=max_chars, ref=ref,
                            raw_ref=raw_ref or ref, strategy=report.strategy, diagnostic_count=len(report.diagnostics),
                            group_count=len(groups), inventory_complete=report.inventory_complete,
                            expected_count=report.expected_count, diagnostics=index,
+                           **({'deferred_groups': deferred} if progressive else {}),
                            groups=[{'id': group, 'representative': members[0].id,
                                     'members': [member.id for member in members]} for group, members in groups])
 
@@ -181,7 +206,7 @@ def _restore_report(value: dict) -> DiagnosticReport:
         report = DiagnosticReport(**{**value, 'diagnostics': records, 'notices': tuple(value.get('notices', ()))})
     except (TypeError, KeyError) as exc:
         raise ValueError('Malformed diagnostic snapshot') from exc
-    if (report.strategy not in ('pytest-failures', 'test-success', 'compiler') or
+    if (report.strategy not in ('pytest-failures', 'test-success', 'compiler', 'structured') or
             not isinstance(report.summary, str) or any(not isinstance(n, str) for n in report.notices) or
             (report.inventory_complete is not None and type(report.inventory_complete) is not bool) or
             (report.expected_count is not None and type(report.expected_count) is not int) or
@@ -207,7 +232,7 @@ def _load_report(store: Store, ref: str, *, strategy: str = 'auto') -> tuple[Dia
         except (KeyError, TypeError, json.JSONDecodeError, RecursionError) as exc:
             raise ValueError('Malformed diagnostic snapshot') from exc
     metadata = store.info(ref).get('metadata', {})
-    if strategy == 'auto' and metadata.get('diagnostic_strategy') in ('pytest', 'compiler'):
+    if strategy == 'auto' and metadata.get('diagnostic_strategy') in ('pytest', 'compiler', 'structured'):
         strategy = metadata['diagnostic_strategy']
     report = analyze(raw, strategy=strategy, metadata=metadata)
     if report is None:
@@ -219,10 +244,11 @@ def load_report(store: Store, ref: str, *, strategy: str = 'auto') -> Diagnostic
     return _load_report(store, ref, strategy=strategy)[0]
 
 
-def diagnose(store: Store, ref: str, *, max_chars: int = 6000, strategy: str = 'auto') -> dict:
+def diagnose(store: Store, ref: str, *, max_chars: int = 6000, strategy: str = 'auto',
+             progressive: bool = False) -> dict:
     report, raw_ref = _load_report(store, ref, strategy=strategy)
     diagnostic_ref = archive_report(store, report, raw_ref=raw_ref)
-    result = render_report(report, ref=diagnostic_ref, raw_ref=raw_ref, max_chars=max_chars)
+    result = render_report(report, ref=diagnostic_ref, raw_ref=raw_ref, max_chars=max_chars, progressive=progressive)
     store.record({'operation': 'diagnostics', 'ref': ref, 'emitted_chars': len(result['text']),
                   'emitted_bytes': len(result['text'].encode('utf-8'))})
     return result

@@ -36,6 +36,7 @@ class RunResult:
     group_count: int = 0
     inventory_complete: bool | None = None
     budget_exceeded: bool = False
+    deferred_groups: tuple[str, ...] = ()
 
 
 def _kill_group(process: subprocess.Popen) -> None:
@@ -50,7 +51,8 @@ def _kill_group(process: subprocess.Popen) -> None:
 
 def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 timeout: float = 120, max_chars: int = 6000,
-                max_output_bytes: int = 64 * 1024 * 1024, strategy: str = 'auto') -> RunResult:
+                max_output_bytes: int = 64 * 1024 * 1024, strategy: str = 'auto',
+                progressive: bool = False) -> RunResult:
     from .diagnostics import STRATEGIES
     if strategy not in STRATEGIES:
         raise ValueError('strategy must be one of: ' + ', '.join(STRATEGIES))
@@ -152,7 +154,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     header = f'[LeanContext exit={exit_code}; {state}; {elapsed:.3f}s]\n'
     footer = f'\nRaw stdout={out_ref} stderr={err_ref}\n'
     view = compact(body, store=store, max_chars=max_chars-len(header)-len(footer),
-                   kind='command-result', metadata=result_meta, strategy=strategy)
+                   kind='command-result', metadata=result_meta, strategy=strategy, progressive=progressive)
     result_text = header + view.text + footer
     # This local ledger includes preview/reference overhead and retrieval events.
     store.record({'operation': 'run', 'command_family': command_family(argv),
@@ -167,18 +169,18 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                      timed_out, limited.is_set(), len(stdout), len(stderr),
                      len(body), len(result_text), view.strategy, view.diagnostic_ref,
                      view.diagnostic_count, view.group_count, view.inventory_complete,
-                     len(result_text) > max_chars)
+                     len(result_text) > max_chars, view.deferred_groups)
 
 
 def run_batch(commands: list[list[str]], *, store: Store, jobs: int = 1,
               cwd: str | Path | None = None, timeout: float = 120,
               max_chars: int = 6000, max_output_bytes: int = 64*1024*1024,
-              strategy: str = 'auto') -> list[RunResult]:
+              strategy: str = 'auto', progressive: bool = False) -> list[RunResult]:
     if not 1 <= jobs <= 8 or not 1 <= len(commands) <= 16:
         raise ValueError('Use 1–8 workers and 1–16 commands; parallel jobs must be independent')
     def one(command):
         return run_command(command, store=store, cwd=cwd, timeout=timeout,
-                           max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy)
+                           max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy, progressive=progressive)
     if jobs == 1:
         return [one(c) for c in commands]
     with ThreadPoolExecutor(max_workers=jobs) as pool:

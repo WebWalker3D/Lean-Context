@@ -8,7 +8,7 @@ import re
 
 from .store import Store
 
-_COMMANDS = frozenset('python pytest py.test npm pnpm yarn npx cargo go git docker journalctl tail rg grep cat sed awk head make cmake ninja gcc g++ clang clang++ tsc node jest vitest ruff eslint playwright bash sh powershell pwsh cmd java mvn gradle dotnet'.split())
+_COMMANDS = frozenset('python pytest py.test npm pnpm yarn npx cargo go git gh docker journalctl tail rg grep cat sed awk head make cmake ninja gcc g++ clang clang++ tsc node jest vitest ruff eslint playwright bash sh powershell pwsh cmd java mvn gradle dotnet'.split())
 _SUBCOMMANDS = {
     'npm': {'test', 'build', 'lint', 'check', 'typecheck', 'install'},
     'pnpm': {'test', 'build', 'lint', 'check', 'typecheck', 'install'},
@@ -17,13 +17,14 @@ _SUBCOMMANDS = {
     'go': {'test', 'build', 'vet', 'run'},
     'git': {'status', 'log', 'diff', 'show', 'fetch', 'pull', 'push'},
     'docker': {'logs', 'build', 'ps', 'compose'},
+    'gh': {'run', 'pr', 'issue'},
     'ruff': {'check', 'format'},
     'dotnet': {'test', 'build', 'restore'},
 }
 _COMMAND_LABELS = _COMMANDS | {'other', 'python -m pytest', 'python -m unittest'} | {
     f'{name} {verb}' for name, verbs in _SUBCOMMANDS.items() for verb in verbs
 }
-_STRATEGIES = {'generic', 'source', 'pytest-failures', 'test-success', 'compiler'}
+_STRATEGIES = {'generic', 'source', 'pytest-failures', 'test-success', 'compiler', 'structured'}
 _CAPTURES = {'run', 'claude_hook'}
 _RECOVERIES = {'recall', 'recall_many', 'diagnostics'}
 _REF_FIELDS = ('ref', 'result_ref', 'raw_hook_ref', 'stdout_ref', 'stderr_ref', 'diagnostic_ref', 'raw_ref')

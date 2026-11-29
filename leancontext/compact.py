@@ -32,6 +32,7 @@ class View:
     group_count: int = 0
     inventory_complete: bool | None = None
     budget_exceeded: bool = False
+    deferred_groups: tuple[str, ...] = ()
 
 
 LINE_EXCERPT_MARKER = ' ... [line excerpt] ... '
@@ -48,7 +49,7 @@ def _short_line(line: str, width: int) -> str:
 
 def compact(text: str, *, store: Store, max_chars: int = 6000,
             kind: str = 'output', metadata: dict | None = None,
-            strategy: str = 'auto') -> View:
+            strategy: str = 'auto', progressive: bool = False) -> View:
     if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 512:
         raise ValueError('max_chars must be an integer of at least 512')
     from .diagnostics import STRATEGIES, analyze, archive_report, render_report, source_command
@@ -61,15 +62,15 @@ def compact(text: str, *, store: Store, max_chars: int = 6000,
         return _source_view(text, store=store, max_chars=max_chars, kind=kind, metadata=metadata)
     report = analyze(text, strategy=selected, metadata=metadata)
     if report is not None and (report.diagnostics or len(text) > max_chars):
-        parser = 'pytest' if report.strategy == 'pytest-failures' else 'compiler' if report.strategy == 'compiler' else 'auto'
+        parser = 'pytest' if report.strategy == 'pytest-failures' else report.strategy if report.strategy in ('compiler', 'structured') else 'auto'
         ref = store.save(text, kind=kind, metadata={**(metadata or {}), 'diagnostic_strategy': parser})
         diagnostic_ref = archive_report(store, report, raw_ref=ref)
-        rendered = render_report(report, ref=diagnostic_ref, raw_ref=ref, max_chars=max_chars)
+        rendered = render_report(report, ref=diagnostic_ref, raw_ref=ref, max_chars=max_chars, progressive=progressive)
         result = rendered['text']
         return View(result, ref, len(text), len(result),
                     max(0, len(text.splitlines()) - len(result.splitlines())), True,
                     report.strategy, diagnostic_ref, rendered['diagnostic_count'], rendered['group_count'],
-                    rendered['inventory_complete'], rendered['budget_exceeded'])
+                    rendered['inventory_complete'], rendered['budget_exceeded'], tuple(rendered.get('deferred_groups', ())))
     return _generic_view(text, store=store, max_chars=max_chars, kind=kind, metadata=metadata)
 
 

@@ -22,7 +22,8 @@ TOOL = {
             'offset': {'type': 'integer', 'minimum': 0},
             'selectors': {'type': 'array', 'minItems': 1, 'maxItems': 100,
                           'items': {'type': 'string', 'minLength': 1, 'maxLength': 2000}},
-            'strategy': {'type': 'string', 'enum': ['auto', 'pytest', 'compiler', 'source', 'generic']},
+            'strategy': {'type': 'string', 'enum': ['auto', 'pytest', 'compiler', 'structured', 'source', 'generic']},
+            'progressive': {'type': 'boolean', 'description': 'Diagnostics only: retain the complete recognized index; defer whole representatives'},
             'max_chars': {'type': 'integer', 'minimum': 512, 'maximum': 12000}
         }}
 }
@@ -70,6 +71,8 @@ def context_action(store: Store, args: dict) -> dict:
     max_chars = args.get('max_chars', 6000)
     if not 512 <= max_chars <= 12000:
         raise ValueError('max_chars must be 512–12000')
+    if 'progressive' in args and (type(args['progressive']) is not bool or op != 'diagnostics'):
+        raise ValueError('progressive is a boolean for diagnostics only')
     if op == 'stats':
         return store.stats()
     if op == 'recall':
@@ -79,7 +82,7 @@ def context_action(store: Store, args: dict) -> dict:
     if op == 'diagnostics':
         from .diagnostics import diagnose
         return diagnose(store, args.get('ref', ''), max_chars=max_chars,
-                        strategy=args.get('strategy', 'auto'))
+                        strategy=args.get('strategy', 'auto'), progressive=args.get('progressive', False))
     if op == 'recall_many':
         return recall_many(store, args.get('ref', ''), selectors=args.get('selectors'),
                            max_chars=max_chars, strategy=args.get('strategy', 'auto'))
