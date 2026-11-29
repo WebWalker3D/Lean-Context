@@ -20,6 +20,8 @@ TOOL = {
             'before_ref': {'type': 'string'}, 'after_ref': {'type': 'string'},
             'symbol': {'type': 'string'}, 'after': {'type': 'string'},
             'indexed': {'type': 'boolean'}, 'page_files': {'type': 'integer', 'minimum': 1, 'maximum': 1000},
+            'adaptive': {'type': 'boolean'}, 'token_budget': {'type': 'integer', 'minimum': 64, 'maximum': 100000},
+            'encoding': {'type': 'string', 'enum': ['o200k_base','cl100k_base']},
             'session_id': {'type': 'string'}, 'epoch': {'type': 'string'},
             'known_refs': {'type': 'array', 'maxItems': 32, 'items': {'type': 'string'}},
             'ref': {'type': 'string'}, 'start': {'type': 'integer', 'minimum': 1},
@@ -40,7 +42,7 @@ def render_result(result: dict, max_chars: int = 6000) -> str:
     # Repository text already includes source/method/scope/continuation labels.
     # Do not duplicate structured metadata or append past the final budget.
     text = result['text'] if 'text' in result else json.dumps(result, ensure_ascii=False, separators=(',', ':'))
-    if result.get('budget_policy') == 'semantic-minimum':
+    if result.get('budget_policy') in ('semantic-minimum', 'source-continuation'):
         # A second truncation here would recreate the missing-failure bug. Only
         # locally constructed diagnostic results carry this marker.
         return text
@@ -76,6 +78,9 @@ def context_action(store: Store, args: dict) -> dict:
     max_chars = args.get('max_chars', 6000)
     if not 512 <= max_chars <= 12000:
         raise ValueError('max_chars must be 512–12000')
+    from .budget import TokenBudget
+    meter = TokenBudget(args.get('token_budget'), args.get('encoding'), args.get('adaptive', False))
+    max_chars = meter.char_limit(max_chars, operation=op)
     if 'progressive' in args and (type(args['progressive']) is not bool or op != 'diagnostics'):
         raise ValueError('progressive is a boolean for diagnostics only')
     from .evidence import validate_scope
@@ -94,7 +99,7 @@ def context_action(store: Store, args: dict) -> dict:
     if op == 'diagnostics':
         from .diagnostics import diagnose
         return diagnose(store, args.get('ref', ''), max_chars=max_chars,
-                        strategy=args.get('strategy', 'auto'), progressive=args.get('progressive', False))
+                        strategy=args.get('strategy', 'auto'), progressive=args.get('progressive', False) or meter.adaptive)
     if op == 'recall_many':
         return recall_many(store, args.get('ref', ''), selectors=args.get('selectors'),
                            max_chars=max_chars, strategy=args.get('strategy', 'auto'))
@@ -119,9 +124,11 @@ def context_action(store: Store, args: dict) -> dict:
 
 def render_context(store, arguments, value):
     from .evidence import validate_scope, context_evidence
-    max_chars = arguments.get('max_chars', 6000)
-    returned = render_result(value, max_chars)
+    from .budget import TokenBudget
     op = arguments['op']
+    meter = TokenBudget(arguments.get('token_budget'), arguments.get('encoding'), arguments.get('adaptive', False))
+    max_chars = meter.char_limit(arguments.get('max_chars', 6000), operation=op)
+    returned = render_result(value, max_chars)
     scope = validate_scope(arguments.get('session_id'), arguments.get('epoch'), arguments.get('known_refs'))
     extra = {}
     if op in ('files', 'search', 'read', 'outline', 'inspect_symbol', 'index'):
@@ -129,10 +136,17 @@ def render_context(store, arguments, value):
         returned, receipt, response, dedup = context_evidence(store, scope, op, value, returned, max_chars=max_chars)
         if scope:
             extra = {'evidence_receipt': receipt, 'evidence_response_ref': response, 'evidence_deduplicated': dedup}
+        returned, measurement = meter.finish(returned)
+        if measurement:
+            extra['token_measurement'] = measurement
         store.record({'operation':'context_'+op, 'emitted_chars':len(returned),
                       'emitted_bytes':len(returned.encode('utf-8')), 'baseline_view_bytes':baseline,
                       'session_id':arguments.get('session_id'), 'epoch':arguments.get('epoch'),
-                      'evidence_deduplicated':dedup, 'artifact_refs':[response]})
+                      'evidence_deduplicated':dedup, 'artifact_refs':[response],
+                      'token_measurement':measurement})
+    elif meter.active:
+        returned, measurement = meter.finish(returned)
+        extra['token_measurement'] = measurement
     return returned, extra
 
 

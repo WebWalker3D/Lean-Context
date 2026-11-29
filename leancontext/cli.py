@@ -20,7 +20,14 @@ def _location(parser):
     parser.add_argument('--state-dir', type=Path, help='Dedicated artifact directory; default is private per-project cache')
 
 
+def _budget_options(parser):
+    parser.add_argument('--adaptive', action='store_true', default=None, help='Choose smaller discovery/success targets; allow progressive whole-block diagnostic recall')
+    parser.add_argument('--token-budget', type=int, help='Soft returned-text token target; default measurement estimates UTF-8 bytes / 4')
+    parser.add_argument('--encoding', choices=['o200k_base','cl100k_base'], help='Optional exact BPE count using installed metrics extra')
+
+
 def _runner_options(parser):
+    _budget_options(parser)
     _location(parser)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--max-chars', type=int, default=6000,
@@ -79,6 +86,7 @@ def make_parser():
     context.add_argument('--session-id')
     context.add_argument('--epoch')
     context.add_argument('--known-ref', action='append', dest='known_refs')
+    _budget_options(context)
     ops = context.add_subparsers(dest='operation', required=True)
     files = ops.add_parser('files')
     files.add_argument('--glob', default='*')
@@ -243,7 +251,8 @@ def main(argv=None) -> int:
             from .runner import run_batch, run_command
             kw = {'store':store, 'cwd':args.root, 'timeout':args.timeout,
                   'max_chars':args.max_chars, 'max_output_bytes':int(args.max_output_mb*1024*1024),
-                  'strategy':args.strategy, 'progressive':args.progressive, 'plain_small':args.plain_small}
+                  'strategy':args.strategy, 'progressive':args.progressive, 'plain_small':args.plain_small,
+                  'adaptive':bool(args.adaptive), 'token_budget':args.token_budget, 'encoding':args.encoding}
             if args.action == 'run':
                 command = args.argv[1:] if args.argv and args.argv[0] == '--' else args.argv
                 result = run_command(command, **kw, compare_to=args.compare_to,
@@ -292,7 +301,7 @@ def main(argv=None) -> int:
         if args.action == 'context':
             from .mcp import context_action, render_context
             parameters = {k:v for k,v in vars(args).items()
-                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs','symbol','indexed','after','page_files') and v is not None}
+                          if k in ('path','query','glob','start','end','limit','max_chars','session_id','epoch','known_refs','symbol','indexed','after','page_files','adaptive','token_budget','encoding') and v is not None}
             parameters['op'] = args.operation.replace('-', '_')
             result = context_action(store,parameters)
             # JSON mode reports the exact rendered evidence too; do not bypass

@@ -41,6 +41,7 @@ class RunResult:
     evidence_response_ref: str | None = None
     evidence_deduplicated: bool = False
     comparison: dict | None = None
+    token_measurement: dict | None = None
 
 
 def _kill_group(process: subprocess.Popen) -> None:
@@ -69,10 +70,14 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 max_output_bytes: int = 64 * 1024 * 1024, strategy: str = 'auto',
                 progressive: bool = False, plain_small: bool = False,
                 compare_to: str | None = None, session_id: str | None = None,
-                epoch: str | None = None, known_refs: list[str] | None = None) -> RunResult:
+                epoch: str | None = None, known_refs: list[str] | None = None,
+                adaptive: bool = False, token_budget: int | None = None,
+                encoding: str | None = None) -> RunResult:
     from .diagnostics import STRATEGIES, analyze, archive_report
     from .evidence import validate_scope, run_evidence, fingerprint
     scope = validate_scope(session_id, epoch, known_refs)
+    from .budget import TokenBudget
+    meter = TokenBudget(token_budget, encoding, adaptive)
     if strategy not in STRATEGIES:
         raise ValueError('strategy must be one of: ' + ', '.join(STRATEGIES))
     if not argv or any(not isinstance(a, str) or '\x00' in a for a in argv):
@@ -172,8 +177,28 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     state = 'timeout; INCOMPLETE capture' if timed_out else 'output cap; INCOMPLETE capture' if limited.is_set() else 'completed'
     header = f'[LeanContext exit={exit_code}; {state}; {elapsed:.3f}s]\n'
     footer = f'\nRaw stdout={out_ref} stderr={err_ref}\n'
-    view = compact(body, store=store, max_chars=max_chars-len(header)-len(footer),
-                   kind='command-result', metadata=result_meta, strategy=strategy, progressive=progressive)
+    # Adapt only the rendering of already captured bytes. Never rerun the
+    # command, never cut a semantic report mid-block, and keep raw refs.
+    ceiling = max_chars
+    cap = meter.char_limit(ceiling, minimum=1200)
+    def render(limit):
+        return compact(body, store=store, max_chars=limit-len(header)-len(footer),
+                       kind='command-result', metadata=result_meta, strategy=strategy,
+                       progressive=progressive or adaptive)
+    view = render(cap)
+    preferred = meter.char_limit(ceiling, strategy=view.strategy, exit_code=exit_code, minimum=1200)
+    if preferred < cap:
+        cap = preferred
+        view = render(cap)
+    for _ in range(3):
+        smaller = meter.next_limit(cap, header + view.text + footer, 1200)
+        if smaller >= cap:
+            break
+        cap = smaller
+        candidate = render(cap)
+        if meter.count(header + candidate.text + footer) >= meter.count(header + view.text + footer):
+            break
+        view = candidate
     result_text = header + view.text + footer
     # This opt-in affects presentation only, not capture, recovery or status.
     actual_strategy = view.strategy
@@ -195,7 +220,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 raise ValueError('Current output has no recognized diagnostic inventory')
             comparison = compare_inventory(store, compare_to, diagnostic_ref or raw_ref,
                                            after_report=current, after_raw_ref=raw_ref,
-                                           max_chars=max_chars-len(header)-len(footer))
+                                           max_chars=cap-len(header)-len(footer))
             diagnostic_ref = comparison['ref']
             result_text = header + comparison['text'] + footer
             actual_strategy = 'differential'
@@ -204,14 +229,16 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     evidence_receipt = evidence_response = None
     deduplicated = False
     if scope and not (timed_out or limited.is_set()) and compare_to is None:
-        key = fingerprint([argv, str(working), out_ref, err_ref, exit_code, actual_strategy, view.text])
+        key = fingerprint([argv, str(working), out_ref, err_ref, exit_code, actual_strategy, view.text, token_budget, encoding, adaptive])
         result_text, evidence_receipt, evidence_response, deduplicated = run_evidence(
-            store, scope, key, result_text, status_text=header + footer, max_chars=max_chars)
+            store, scope, key, result_text, status_text=header + footer, max_chars=cap)
+    result_text, token_measurement = meter.finish(result_text)
     # This local ledger includes preview/reference overhead and retrieval events.
     store.record({'operation': 'run', 'command_family': command_family(argv),
                   'strategy': actual_strategy, 'capture_complete': not (timed_out or limited.is_set()),
                   'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, diagnostic_ref, evidence_response],
                   'session_id': session_id, 'epoch': epoch, 'evidence_deduplicated': deduplicated,
+                  'token_measurement': token_measurement,
                   'original_chars': len(body),
                   'emitted_chars': len(result_text), 'original_bytes': len(stdout)+len(stderr),
                   'emitted_bytes': len(result_text.encode('utf-8')),
@@ -222,18 +249,20 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                      len(body), len(result_text), actual_strategy, diagnostic_ref,
                      view.diagnostic_count, view.group_count, view.inventory_complete,
                      len(result_text) > max_chars, view.deferred_groups, evidence_receipt,
-                     evidence_response, deduplicated, comparison)
+                     evidence_response, deduplicated, comparison, token_measurement)
 
 
 def run_batch(commands: list[list[str]], *, store: Store, jobs: int = 1,
               cwd: str | Path | None = None, timeout: float = 120,
               max_chars: int = 6000, max_output_bytes: int = 64*1024*1024,
-              strategy: str = 'auto', progressive: bool = False, plain_small: bool = False) -> list[RunResult]:
+              strategy: str = 'auto', progressive: bool = False, plain_small: bool = False,
+              adaptive: bool = False, token_budget: int | None = None, encoding: str | None = None) -> list[RunResult]:
     if not 1 <= jobs <= 8 or not 1 <= len(commands) <= 16:
         raise ValueError('Use 1–8 workers and 1–16 commands; parallel jobs must be independent')
     def one(command):
         return run_command(command, store=store, cwd=cwd, timeout=timeout,
-                           max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy, progressive=progressive, plain_small=plain_small)
+                           max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy, progressive=progressive, plain_small=plain_small,
+                           adaptive=adaptive, token_budget=token_budget, encoding=encoding)
     if jobs == 1:
         return [one(c) for c in commands]
     with ThreadPoolExecutor(max_workers=jobs) as pool:

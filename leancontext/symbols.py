@@ -314,6 +314,6 @@ def inspect_symbols(store: Store, symbol: str | None = None, *, glob='*',
     if len(result) > max_chars:
         result = (header + footer)
         matches = []
-    return {'text': result, 'scope': scope, 'matches': matches, 'candidate_count': total,
+    return {'text': result, 'budget_policy': 'source-continuation', 'scope': scope, 'matches': matches, 'candidate_count': total,
             'truncated': more or inventory.limited or len(matches) < total,
             'next_after': next_after}
