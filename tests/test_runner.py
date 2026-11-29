@@ -21,8 +21,8 @@ class RunnerTests(unittest.TestCase):
         r = run_command([sys.executable, '-c', code], store=self.store, cwd=self.root)
         self.assertEqual(r.exit_code, 7)
         self.assertEqual((self.root / 'count').read_text(), '1')
-        self.assertEqual(self.store.read(r.stdout_ref), 'out\n')
-        self.assertEqual(self.store.read(r.stderr_ref), 'error detail\n')
+        self.assertEqual(self.store.read(r.stdout_ref).replace('\r\n', '\n'), 'out\n')
+        self.assertEqual(self.store.read(r.stderr_ref).replace('\r\n', '\n'), 'error detail\n')
         self.assertIn('exit=7', r.text)
         self.assertIn('error detail', r.text)
 

@@ -15,7 +15,8 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
-import selectors
+import queue
+import threading
 import stat
 import subprocess
 import time
@@ -255,23 +256,52 @@ class Repository:
         buffer = b""
         received = 0
         deadline = time.monotonic() + GIT_TIMEOUT
-        selector = selectors.DefaultSelector()
-        try:
+        chunks = queue.Queue(maxsize=4)
+        stop = threading.Event()
+
+        def offer(value):
+            while not stop.is_set():
+                try:
+                    chunks.put(value, timeout=0.05)
+                    return True
+                except queue.Full:
+                    continue
+            return False
+
+        def drain():
             try:
-                selector.register(process.stdout, selectors.EVENT_READ)
-            except (OSError, ValueError):
-                return None
+                while not stop.is_set():
+                    chunk = os.read(process.stdout.fileno(), 65536)
+                    if not offer(chunk) or not chunk:
+                        break
+            except OSError:
+                offer(None)
+            finally:
+                process.stdout.close()
+
+        reader = threading.Thread(target=drain, name="leancontext-git-discovery", daemon=True)
+        reader.start()
+        try:
             done = False
             while not done:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     inventory.limited, inventory.reason = True, "git discovery timeout"
                     break
-                if not selector.select(remaining):
-                    continue
-                chunk = os.read(process.stdout.fileno(), 65536)
+                try:
+                    chunk = chunks.get(timeout=remaining)
+                except queue.Empty:
+                    inventory.limited, inventory.reason = True, "git discovery timeout"
+                    break
+                if chunk is None:
+                    return None
                 if not chunk:
                     break
+                # Bound the parser as well as the buffered queue, even if the
+                # last read crosses the limit in the middle of a filename.
+                left = MAX_DISCOVERY_BYTES - received
+                excess = len(chunk) > left
+                chunk = chunk[:left]
                 received += len(chunk)
                 buffer += chunk
                 while b"\0" in buffer:
@@ -285,7 +315,7 @@ class Repository:
                         inventory.paths.append(self._relative(os.fsdecode(item)))
                     except ValueError:
                         inventory.excluded["unsafe_path"] += 1
-                if received >= MAX_DISCOVERY_BYTES:
+                if not done and (excess or received >= MAX_DISCOVERY_BYTES):
                     inventory.limited, inventory.reason = True, "discovery byte limit"
                     break
             if not inventory.limited:
@@ -297,11 +327,11 @@ class Repository:
             inventory.paths = sorted(set(inventory.paths))
             return inventory
         finally:
-            selector.close()
+            stop.set()
             if process.poll() is None:
                 process.kill()
                 process.wait()
-            process.stdout.close()
+            reader.join(timeout=0.5)
 
     def _walk_inventory(self):
         inventory = _Inventory()

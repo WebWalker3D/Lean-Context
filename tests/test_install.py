@@ -162,7 +162,13 @@ class ProjectInstallTests(unittest.TestCase):
     def test_symbolic_link_targets_are_not_followed(self):
         outside = Path(self.temp.name) / "outside"
         outside.mkdir()
-        (self.root / ".codex").symlink_to(outside, target_is_directory=True)
+        try:
+            (self.root / ".codex").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            import os
+            if os.name == "nt":
+                self.skipTest(f"Windows symlink privilege unavailable: {exc}")
+            raise
         with self.assertRaises(ValueError):
             self.setup(self.root, "codex", self.launcher)
         self.assertEqual(list(outside.iterdir()), [])

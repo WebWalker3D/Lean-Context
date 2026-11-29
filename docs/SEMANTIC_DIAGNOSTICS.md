@@ -194,3 +194,26 @@ Primary format references:
 See [RESULTS.md](RESULTS.md) and `benchmarks/semantic-results.json` for measured
 payload reductions. These do not measure whole-agent task success, provider
 quotas, billing, or end-to-end latency.
+
+
+## Development: structured terminal adapters and progressive retrieval
+
+Auto mode can additionally recognize command-qualified displayed diagnostic
+records from Jest/Vitest/Playwright, Cargo and Go tests, Ruff and ESLint,
+Git and GitHub CLI failed-run logs, Docker logs and journalctl. The
+`structured` strategy can explicitly select these adapters. The parsers
+are conservative terminal-text adapters, not full framework APIs: recognized
+records are indexed, literal captured blocks/lines are retained, and the
+inventory is marked unverified. Raw recall preserves surrounding unclassified
+lines and unknown formats. Source commands still take precedence in auto mode.
+
+Default rendering still returns all whole representatives. For a noisy
+all-distinct run, pass `--progressive` to run, batch or diagnostics (or
+`"progressive":true` with the MCP diagnostics operation). It reserves room
+for the complete recognized ID-to-group index and retrieval instructions, then
+includes whole representative blocks that fit in stable group order.
+Unshown groups remain in the immutable snapshot; JSON includes deferred_groups.
+Recall a group with recall-many REF G2 or select individual F/D IDs.
+If the mandatory index itself exceeds the target, the report explicitly
+overruns rather than deleting IDs. Recall-many always returns complete selected
+details, independent of this opt-in mode. Provider context limits still apply.

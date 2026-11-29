@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add command-aware diagnostic adapters for Jest/Vitest/Playwright, Cargo/Go tests, ESLint/Ruff, Git/CI and Docker/systemd logs; unsupported output falls back conservatively.
+- Add opt-in progressive retrieval that keeps every recognized ID, defers only whole representatives and preserves full immutable recall.
+- Improve agent adoption instructions; add opt-in small successful stdout passthrough, read-only project inspection and local canary.
+- Add project upgrade/uninstall with reviewable preflight and private backups; never delete local evidence.
+- Add cross-platform CI, portable Git discovery, version-derived development builds and artifact verification.
+
 - Add a local `report` command for gross and net capture payload savings, recall overhead, expansion counts, per-command/strategy breakdowns, and explicitly labeled token estimates.
 - Record allowlisted command families, actual strategy, capture completeness, and artifact references; preserve legacy ledger compatibility.
 - Optionally include observed provider usage and a baseline comparison using explicitly supplied session logs.

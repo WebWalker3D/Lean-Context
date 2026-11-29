@@ -91,7 +91,8 @@ class CLITests(unittest.TestCase):
         self.assertIn('serve',r.stdout)
         r=self.run_cli('--version')
         self.assertEqual(r.returncode,0)
-        self.assertIn('0.2.0',r.stdout)
+        from leancontext import __version__
+        self.assertIn(__version__,r.stdout)
 
 
 if __name__ == '__main__':

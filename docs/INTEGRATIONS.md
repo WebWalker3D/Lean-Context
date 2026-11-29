@@ -210,3 +210,30 @@ A smaller local result is not a measurement of provider-token, subscription-quot
 cost, or end-to-end latency savings. Actual outcomes also depend on cache hits,
 reasoning, further retrieval, retries, and task correctness. Use the session audit
 and controlled comparison protocol described in [RESEARCH.md](RESEARCH.md).
+
+
+## Development integration lifecycle
+
+From current source or a newly built package, use:
+
+- `doctor --root PROJECT --canary` to inspect configuration against the current
+  launcher and run an isolated local capture/recall and MCP handshake/read.
+  It never executes arbitrary commands from project configuration and cannot
+  prove a live agent approved or actually uses the integration.
+- `upgrade --root PROJECT --agent both --hooks --dry-run` to review a launcher
+  and managed-instruction refresh. Drop dry-run to apply; omit --hooks to leave
+  the existing hook untouched.
+- `uninstall --root PROJECT --agent both --dry-run` to review removal of the
+  managed instructions, simple owned MCP entries and labeled Claude hook.
+  Unrecognized/custom entries are refused for manual removal rather than
+  deleting unrelated options. Evidence, backups and global settings are retained.
+- `run --plain-small -- COMMAND` to omit wrapper framing only for successful,
+  unchanged, UTF-8 stdout of at most 512 bytes with no stderr or NUL. Capture
+  and the actual process status remain intact; use JSON mode to obtain refs.
+
+Codex adoption remains instruction-driven. Its documented PostToolUse contract
+does not support normal output replacement via updatedMCPToolOutput or
+suppressOutput. Blocking or stopping processing to replace a result changes
+control semantics, so LeanContext deliberately does not do that. See
+https://developers.openai.com/codex/hooks. Claude's existing opt-in supported
+output hook remains available. Neither integration rewrites permissions.

@@ -6,11 +6,13 @@ import hashlib
 from pathlib import Path
 import shutil
 import tempfile
+import tomllib
+import runpy
 import zipapp
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='0.2.0'
+VERSION=tomllib.loads((ROOT/'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
 
 
 def included(path):
@@ -19,6 +21,8 @@ def included(path):
 
 
 def main():
+    if runpy.run_path(str(ROOT/'leancontext/__init__.py'))['__version__'] != VERSION:
+        raise SystemExit('Package and project versions disagree')
     output=ROOT/'dist'
     output.mkdir(exist_ok=True)
     prefix=f'leancontext-{VERSION}'
@@ -55,6 +59,10 @@ def main():
                 if f.is_file():
                     z.write(f,f'{prefix}/{f.relative_to(staging).as_posix()}')
         shutil.copy2(staging/'leancontext.pyz',output/'leancontext.pyz')
+    outer = [archive, output/'leancontext.pyz', *sorted(output.glob(f'leancontext-{VERSION}-*.whl'))]
+    (output/'SHA256SUMS-release.txt').write_text(
+        ''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n' for f in outer),
+        encoding='utf-8')
     print(f'{archive}\nSHA256 {hashlib.sha256(archive.read_bytes()).hexdigest()}\nBytes {archive.stat().st_size}')
 
 

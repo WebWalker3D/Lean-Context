@@ -21,6 +21,26 @@ whole captured representative per group. Batch recall retrieves several failure
 details at once. If mandatory evidence exceeds the character target, the report
 says so and keeps it. See [semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md).
 
+## Development branch (0.3.0.dev0)
+
+The unreleased source adds structured test/lint/log diagnostics, opt-in
+progressive representative retrieval, local usage reports, `--plain-small`,
+project health checks, and safe upgrade/uninstall. Run these from source
+(`python -m leancontext`) or a newly built distribution; the checked-in
+0.2.0 zipapp/wheel and published releases are unchanged.
+
+```bash
+python -m leancontext doctor --root /path/to/project --canary
+python -m leancontext run --root /path/to/project --progressive -- npm test
+python -m leancontext upgrade --root /path/to/project --agent both --hooks
+python -m leancontext uninstall --root /path/to/project --agent both --dry-run
+```
+
+Cross-platform CI and distribution verification are defined for development
+builds; native Windows process-tree termination remains unqualified. See
+[semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md),
+[integration lifecycle](docs/INTEGRATIONS.md), and [release engineering](docs/RELEASE.md).
+
 ## Quick start
 
 Download `LeanContext-0.2.0.zip` from the

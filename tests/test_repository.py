@@ -192,8 +192,13 @@ class RepositoryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.repo.read(path)
         if hasattr(os, "symlink"):
-            (self.root / "escape.txt").symlink_to(outside)
-            (self.root / "escape-dir").symlink_to(outside.parent, target_is_directory=True)
+            try:
+                (self.root / "escape.txt").symlink_to(outside)
+                (self.root / "escape-dir").symlink_to(outside.parent, target_is_directory=True)
+            except (OSError, NotImplementedError) as exc:
+                if os.name == "nt":
+                    self.skipTest(f"Windows symlink privilege unavailable: {exc}")
+                raise
             for path in ("escape.txt", "escape-dir/outside.txt"):
                 with self.assertRaises(ValueError):
                     self.repo.read(path)
