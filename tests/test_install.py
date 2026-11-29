@@ -183,6 +183,43 @@ class ProjectInstallTests(unittest.TestCase):
         self.assertEqual(server["command"], self.launcher[0])
         self.assertEqual(server["args"], self.launcher[1:] + ["serve", "--root", str(self.root)])
 
+    def test_inspect_upgrade_and_uninstall_preserve_unrelated_config(self):
+        from leancontext.install import inspect_project, uninstall_project
+        original = '# unrelated\nmodel = "mine"\n[mcp_servers.other]\ncommand = "other"\n'
+        target = self.root / '.codex/config.toml'
+        target.parent.mkdir()
+        target.write_text(original)
+        claude = self.root / '.mcp.json'
+        claude.write_text(json.dumps({'mcpServers': {'other': {'command': 'other'}}}))
+        self.setup(self.root, 'both', self.launcher, hooks=True)
+        self.assertEqual(inspect_project(self.root, self.launcher)['agents']['codex']['status'], 'configured')
+        self.assertEqual(inspect_project(self.root, self.launcher)['agents']['claude']['optional_hook'], 'configured')
+        replacement = ['/new/python', '/new/leancontext.pyz']
+        self.assertEqual(inspect_project(self.root, replacement)['agents']['codex']['status'], 'needs_setup_or_upgrade')
+        self.setup(self.root, 'both', replacement, hooks=True)
+        self.assertTrue(uninstall_project(self.root, 'both', dry_run=True)['changed'])
+        self.assertIn('leancontext', tomllib.loads(target.read_text())['mcp_servers'])
+        self.assertTrue(uninstall_project(self.root, 'both')['changed'])
+        self.assertEqual(tomllib.loads(target.read_text()), tomllib.loads(original))
+        self.assertEqual(json.loads(claude.read_text())['mcpServers'], {'other': {'command': 'other'}})
+        self.assertNotIn('leancontext:begin', (self.root / 'AGENTS.md').read_text())
+        self.assertFalse(uninstall_project(self.root, 'both')['changed'])
+
+    def test_uninstall_refuses_unowned_or_custom_server(self):
+        from leancontext.install import uninstall_project
+        target = self.root / '.codex/config.toml'
+        target.parent.mkdir()
+        target.write_text('[mcp_servers.leancontext]\ncommand = "other"\n')
+        with self.assertRaises(ValueError):
+            uninstall_project(self.root, 'codex')
+        self.setup(self.root, 'codex', self.launcher)
+        with target.open('a') as f:
+            f.write('enabled = false\n')
+        before = target.read_bytes()
+        with self.assertRaises(ValueError):
+            uninstall_project(self.root, 'codex')
+        self.assertEqual(target.read_bytes(), before)
+
     def test_invalid_launcher_and_codex_hooks_do_not_write(self):
         for launcher in ([], [""], ["python", 1], "python"):
             with self.subTest(launcher=launcher), self.assertRaises(ValueError):

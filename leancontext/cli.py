@@ -28,6 +28,7 @@ def _runner_options(parser):
     parser.add_argument('--strategy', choices=['auto', 'pytest', 'compiler', 'structured', 'source', 'generic'], default='auto',
                         help='Adaptive output format; generic restores the hard-bounded excerpt')
     parser.add_argument('--progressive', action='store_true', help='Retain all recognized IDs; defer whole representative blocks that do not fit')
+    parser.add_argument('--plain-small', action='store_true', help='Emit unchanged short successful stdout without wrapper overhead; archive it normally')
     parser.add_argument('--max-output-mb', type=float, default=64, help='Kill on raw capture cap; report incomplete output')
     parser.add_argument('--json', action='store_true', help='Machine-readable result including usage and archive IDs')
 
@@ -87,6 +88,15 @@ def make_parser():
     setup.add_argument('--agent', choices=['codex','claude','both'], default='both')
     setup.add_argument('--hooks', action='store_true', help='Opt in to supported successful Claude Bash output filtering')
     setup.add_argument('--dry-run', action='store_true')
+    upgrade = sub.add_parser('upgrade', help='Refresh project integration to the current launcher; preserve other settings')
+    upgrade.add_argument('--root', type=Path, default=Path.cwd())
+    upgrade.add_argument('--agent', choices=['codex','claude','both'], default='both')
+    upgrade.add_argument('--hooks', action='store_true', help='Refresh the optional Claude hook too')
+    upgrade.add_argument('--dry-run', action='store_true')
+    uninstall = sub.add_parser('uninstall', help='Remove managed project integration, keep artifacts and backups')
+    uninstall.add_argument('--root', type=Path, default=Path.cwd())
+    uninstall.add_argument('--agent', choices=['codex','claude','both'], default='both')
+    uninstall.add_argument('--dry-run', action='store_true')
     hook = sub.add_parser('hook', help='Host adapter; expects hook JSON on stdin')
     hook.add_argument('host', choices=['claude'])
     hook.add_argument('--max-chars', type=int, default=6000)
@@ -113,6 +123,8 @@ def make_parser():
     worker.add_argument('--json', action='store_true')
     doctor = sub.add_parser('doctor', help='Inspect compatibility without making any model calls')
     doctor.add_argument('--json', action='store_true')
+    doctor.add_argument('--root', type=Path, help='Inspect one project configuration without changing it')
+    doctor.add_argument('--canary', action='store_true', help='Run an isolated local capture/recall and MCP protocol check')
     prune = sub.add_parser('prune', help='Explicitly delete old local archives (dry-run unless --apply)')
     _location(prune)
     prune.add_argument('--days', type=float, default=30)
@@ -172,11 +184,21 @@ def main(argv=None) -> int:
             _json(result)
             return 0
         if args.action == 'doctor':
-            _json(_doctor())
-            return 0
-        if args.action == 'setup':
-            from .install import setup_project
-            result = setup_project(args.root, args.agent, _launcher(), hooks=args.hooks, dry_run=args.dry_run)
+            result = _doctor()
+            if args.root is not None:
+                from .install import inspect_project
+                result['project'] = inspect_project(args.root, _launcher())
+            if args.canary:
+                from .health import local_canary
+                result['canary'] = local_canary(_launcher())
+            _json(result)
+            return 2 if args.canary and not result['canary']['passed'] else 0
+        if args.action in ('setup', 'upgrade', 'uninstall'):
+            from .install import setup_project, uninstall_project
+            if args.action == 'uninstall':
+                result = uninstall_project(args.root, args.agent, dry_run=args.dry_run)
+            else:
+                result = setup_project(args.root, args.agent, _launcher(), hooks=args.hooks, dry_run=args.dry_run)
             if args.dry_run:
                 _json(result)
             else:
@@ -198,7 +220,7 @@ def main(argv=None) -> int:
             from .runner import run_batch, run_command
             kw = {'store':store, 'cwd':args.root, 'timeout':args.timeout,
                   'max_chars':args.max_chars, 'max_output_bytes':int(args.max_output_mb*1024*1024),
-                  'strategy':args.strategy, 'progressive':args.progressive}
+                  'strategy':args.strategy, 'progressive':args.progressive, 'plain_small':args.plain_small}
             if args.action == 'run':
                 command = args.argv[1:] if args.argv and args.argv[0] == '--' else args.argv
                 result = run_command(command, **kw)

@@ -28,10 +28,15 @@ def _instructions(root: Path, launcher: list[str]) -> str:
     return f"""{_BEGIN}
 ## LeanContext
 
-Use LeanContext for expected verbose tests, builds, and logs. Keep short commands
-direct to avoid overhead. Execute through the native shell with its normal
-permissions: `{run} COMMAND ARGS`. Preserve the command's exit status; run it once.
-Batch independent validations where appropriate.
+Before executing a likely noisy command, use LeanContext: full pytest/unittest,
+npm/pnpm/yarn test or build, cargo/go test, linters, CI failure logs, docker logs
+and journalctl. Use the native shell with its normal permissions:
+`{run} COMMAND ARGS`. Run once and preserve exit status.
+Use native tools for pwd, simple existence checks, small git status queries,
+short exact reads, interactive commands, and commands needing a live terminal.
+If a wrapped command may be small, optionally add --plain-small before --.
+Batch independent validations; use progressive diagnostics only when you need
+to defer whole traces, never discard the failure index.
 
 Prefer the read-only LeanContext MCP tool for scoped files, search, outlines, and
 exact source ranges. CLI fallback: `{context} files`, `search TEXT`, `outline FILE`,
@@ -42,7 +47,7 @@ existing artifact with `{recall}`; add `--query TEXT` to search it. Never rerun 
 command merely to recover output. Retrieve exact source before editing, and
 inspect omitted diagnostics before concluding a check passed.
 
-Semantic diagnostic reports retain every identified failure and one whole
+By default semantic diagnostics retain every identified failure and one whole
 captured traceback per signature group. Their character budget is a soft target;
 read incompleteness notices. Retrieve multiple details with MCP `recall_many`
 (`ref`, `selectors`) or `{recall_many}`. F/D IDs select records; G IDs select
@@ -290,11 +295,30 @@ def setup_project(root: Path, agent: str, launcher: list[str], *,
     launcher = list(launcher)
     server_args = launcher[1:] + ["serve", "--root", str(root)]
     block = _instructions(root, launcher)
+    return _edit_project(root, agent, dry_run, lambda plan: _install_edits(
+        plan, agent, launcher, server_args, block, hooks))
+
+
+def _install_edits(plan, agent, launcher, server_args, block, hooks):
+    if agent in {"codex", "both"}:
+        plan(".codex/config.toml", lambda text, _: _merge_codex(text, launcher[0], server_args))
+        plan("AGENTS.md", lambda text, _: _merge_instructions(text, block))
+    if agent in {"claude", "both"}:
+        plan(".mcp.json", lambda text, path: _merge_mcp_json(text, path, launcher[0], server_args))
+        plan("CLAUDE.md", lambda text, _: _merge_instructions(text, block))
+        if hooks:
+            plan(".claude/settings.local.json", lambda text, path: _merge_hooks(text, path, launcher))
+
+
+def _edit_project(root, agent, dry_run, edits):
+    """Preflight every edit; preserve exact private backups and atomic writes."""
     planned: list[tuple[Path, bytes | None, bytes, dict]] = []
 
-    def plan(relative: str, merge) -> None:
+    def plan(relative: str, merge, *, existing_only: bool = False) -> None:
         path = _checked_path(root, relative)
         before = path.read_bytes() if path.exists() else None
+        if existing_only and before is None:
+            return
         try:
             text = before.decode("utf-8") if before is not None else ""
         except UnicodeDecodeError as exc:
@@ -313,14 +337,7 @@ def setup_project(root: Path, agent: str, launcher: list[str], *,
                  "backup": str(backup) if backup else None}
         planned.append((path, before, after, entry))
 
-    if agent in {"codex", "both"}:
-        plan(".codex/config.toml", lambda text, _: _merge_codex(text, launcher[0], server_args))
-        plan("AGENTS.md", lambda text, _: _merge_instructions(text, block))
-    if agent in {"claude", "both"}:
-        plan(".mcp.json", lambda text, path: _merge_mcp_json(text, path, launcher[0], server_args))
-        plan("CLAUDE.md", lambda text, _: _merge_instructions(text, block))
-        if hooks:
-            plan(".claude/settings.local.json", lambda text, path: _merge_hooks(text, path, launcher))
+    edits(plan)
     report = {"root": str(root), "agent": agent, "dry_run": dry_run,
               "changed": any(item[3]["changed"] for item in planned),
               "files": [item[3] for item in planned],
@@ -334,7 +351,7 @@ def setup_project(root: Path, agent: str, launcher: list[str], *,
         _checked_path(root, str(path.relative_to(root)))
         current = path.read_bytes() if path.exists() else None
         if current != before:
-            raise ValueError(f"Configuration changed during setup; rerun setup: {path}")
+            raise ValueError(f"Configuration changed during integration edit; rerun the command: {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
         mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
         if entry["backup"]:
@@ -347,3 +364,169 @@ def setup_project(root: Path, agent: str, launcher: list[str], *,
                     os.fsync(stream.fileno())
         _atomic_write(path, after, mode)
     return report
+
+
+def _without_instructions(text: str) -> str:
+    begins, ends = text.count(_BEGIN), text.count(_END)
+    if not begins and not ends:
+        return text
+    if begins != 1 or ends != 1 or text.index(_END) < text.index(_BEGIN):
+        raise ValueError("Malformed LeanContext instruction markers; no files changed")
+    start, end = text.index(_BEGIN), text.index(_END) + len(_END)
+    return text[:start] + text[end:]
+
+
+def _owned_server(server, root):
+    if (not isinstance(server, dict) or set(server) - {"command", "args", "type"}
+            or not isinstance(server.get("command"), str)
+            or server.get("type", "stdio") != "stdio"
+            or not isinstance(server.get("args"), list)
+            or not all(isinstance(a, str) for a in server["args"])
+            or server["args"][-3:] != ["serve", "--root", str(root)]):
+        raise ValueError("LeanContext server has custom or unrecognized settings; remove it manually")
+
+
+def _remove_codex(text, root, marked):
+    original = tomllib.loads(text)
+    servers = original.get("mcp_servers", {})
+    if not isinstance(servers, dict):
+        raise ValueError("Invalid mcp_servers table")
+    if "leancontext" not in servers:
+        return text
+    if not marked:
+        raise ValueError("Missing managed AGENTS.md marker; refusing to remove an unowned server")
+    _owned_server(servers["leancontext"], root)
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines)
+                  if _table_path(line) == ("mcp_servers", "leancontext")), None)
+    if start is None:
+        raise ValueError("Remove nonstandard LeanContext TOML layout manually")
+    end = next((i for i in range(start+1, len(lines))
+                if _table_path(lines[i]) is not None or lines[i].lstrip().startswith("[[")), len(lines))
+    # Keep comments/blank lines, but remove only the two known fields; refuse
+    # unusual layouts rather than rewriting surrounding settings.
+    remaining = []
+    j = start + 1
+    while j < end:
+        line = lines[j]
+        if not line.strip() or line.lstrip().startswith("#"):
+            remaining.append(line)
+            j += 1
+            continue
+        match = re.match(r"^\s*(command|args|\"command\"|\"args\"|'command'|'args')\s*=", line)
+        if not match:
+            raise ValueError("Remove nonstandard LeanContext TOML fields manually")
+        last = j + 1
+        while last <= end:
+            try:
+                parsed = tomllib.loads("".join(lines[j:last]))
+                if match[1].strip("\"'") in parsed:
+                    break
+            except tomllib.TOMLDecodeError:
+                pass
+            last += 1
+        if last > end:
+            raise ValueError("Cannot locate managed TOML value")
+        j = last
+    replacement = "".join(lines[:start] + remaining + lines[end:])
+    expected = deepcopy(original)
+    del expected["mcp_servers"]["leancontext"]
+    actual = tomllib.loads(replacement)
+    if not expected["mcp_servers"] and "mcp_servers" not in actual:
+        del expected["mcp_servers"]
+    if not _equivalent(actual, expected):
+        raise ValueError("Uninstall would change unrelated TOML settings")
+    return replacement
+
+
+def _remove_claude(text, path, root, marked):
+    data = _json_object(text, path)
+    servers = data.get("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise ValueError("Invalid mcpServers object")
+    if "leancontext" not in servers:
+        return text
+    if not marked:
+        raise ValueError("Missing managed CLAUDE.md marker; refusing to remove an unowned server")
+    _owned_server(servers["leancontext"], root)
+    del servers["leancontext"]
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def _remove_hooks(text, path):
+    data = _json_object(text, path)
+    hooks = data.get("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("Invalid Claude hooks object")
+    entries = hooks.get("PostToolUse", [])
+    if not isinstance(entries, list):
+        raise ValueError("Invalid PostToolUse list")
+    result = []
+    changed = False
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+            raise ValueError("Invalid PostToolUse entry")
+        remaining = [h for h in entry["hooks"] if not (
+            isinstance(h, dict) and h.get("type") == "command" and h.get("statusMessage") == _HOOK_LABEL)]
+        if len(remaining) == len(entry["hooks"]):
+            result.append(entry)
+        else:
+            changed = True
+            if remaining:
+                result.append({**entry, "hooks": remaining})
+    if not changed:
+        return text
+    hooks["PostToolUse"] = result
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def uninstall_project(root: Path, agent: str, *, dry_run: bool = False) -> dict:
+    """Remove project-owned settings only; never touch archives or global config."""
+    root = Path(root).expanduser().resolve()
+    if not root.is_dir() or agent not in {"codex", "claude", "both"}:
+        raise ValueError("Expected an existing project root and supported agent")
+
+    def edits(plan):
+        def marked(name):
+            path = _checked_path(root, name)
+            if not path.exists():
+                return False
+            text = path.read_bytes().decode("utf-8")
+            return _without_instructions(text) != text
+        if agent in {"codex", "both"}:
+            owned = marked("AGENTS.md")
+            plan(".codex/config.toml", lambda text, _: _remove_codex(text, root, owned), existing_only=True)
+            plan("AGENTS.md", lambda text, _: _without_instructions(text), existing_only=True)
+        if agent in {"claude", "both"}:
+            owned = marked("CLAUDE.md")
+            plan(".mcp.json", lambda text, path: _remove_claude(text, path, root, owned), existing_only=True)
+            plan("CLAUDE.md", lambda text, _: _without_instructions(text), existing_only=True)
+            plan(".claude/settings.local.json", _remove_hooks, existing_only=True)
+    report = _edit_project(root, agent, dry_run, edits)
+    report["notes"] = ["Restart the host. Artifacts, backups, permissions and global settings are retained."]
+    return report
+
+
+def inspect_project(root: Path, launcher: list[str]) -> dict:
+    """Check project integration against the current trusted launcher, without writes."""
+    root = Path(root).expanduser().resolve()
+    results = {}
+    for agent in ("codex", "claude"):
+        try:
+            proposed = setup_project(root, agent, launcher, dry_run=True)
+            files = proposed["files"]
+            results[agent] = {
+                "status": "not_configured" if not any(Path(f["path"]).exists() for f in files)
+                          else "needs_setup_or_upgrade" if proposed["changed"] else "configured",
+                "files": [{"path": str(Path(f["path"]).relative_to(root)), "matches": not f["changed"]}
+                          for f in files],
+            }
+            if agent == "claude":
+                hooks = setup_project(root, agent, launcher, hooks=True, dry_run=True)
+                hook = hooks["files"][-1]
+                results[agent]["optional_hook"] = "configured" if not hook["changed"] else "not_configured_or_stale"
+        except (OSError, ValueError) as exc:
+            results[agent] = {"status": "configuration_error", "error": str(exc)}
+    return {"root": str(root), "agents": results,
+            "live_host_verified": False,
+            "notes": ["This checks local config, not whether a live host has approved or invoked LeanContext."]}

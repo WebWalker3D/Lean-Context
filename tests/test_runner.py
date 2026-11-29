@@ -70,6 +70,20 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('exit=1', r.text)
         self.assertEqual(r.exit_code, 1)
 
+    def test_plain_small_avoids_overhead_but_preserves_raw_and_status(self):
+        r = run_command([sys.executable, '-c', 'import os; os.write(1,b"OK")'],
+                        store=self.store, plain_small=True)
+        self.assertEqual(r.text, 'OK')
+        self.assertEqual(r.strategy, 'plain-small')
+        self.assertEqual(self.store.read_bytes(r.stdout_ref), b'OK')
+        r = run_command([sys.executable, '-c', 'import sys; print("bad"); sys.exit(9)'],
+                        store=self.store, plain_small=True)
+        self.assertEqual(r.exit_code, 9)
+        self.assertIn('exit=9', r.text)
+        r = run_command([sys.executable, '-c', 'import sys; print("note", file=sys.stderr)'],
+                        store=self.store, plain_small=True)
+        self.assertIn('Raw stdout=', r.text)
+
     def test_batch_does_not_hide_individual_failure(self):
         r = run_batch([[sys.executable, '-c', 'print("ok")'],
                        [sys.executable, '-c', 'raise SystemExit(3)']],

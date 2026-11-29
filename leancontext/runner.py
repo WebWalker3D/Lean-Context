@@ -52,7 +52,7 @@ def _kill_group(process: subprocess.Popen) -> None:
 def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                 timeout: float = 120, max_chars: int = 6000,
                 max_output_bytes: int = 64 * 1024 * 1024, strategy: str = 'auto',
-                progressive: bool = False) -> RunResult:
+                progressive: bool = False, plain_small: bool = False) -> RunResult:
     from .diagnostics import STRATEGIES
     if strategy not in STRATEGIES:
         raise ValueError('strategy must be one of: ' + ', '.join(STRATEGIES))
@@ -156,9 +156,19 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     view = compact(body, store=store, max_chars=max_chars-len(header)-len(footer),
                    kind='command-result', metadata=result_meta, strategy=strategy, progressive=progressive)
     result_text = header + view.text + footer
+    # This opt-in affects presentation only, not capture, recovery or status.
+    actual_strategy = view.strategy
+    if (plain_small and not view.changed and exit_code == 0 and not stderr
+            and len(stdout) <= 512 and b'\x00' not in stdout):
+        try:
+            result_text = stdout.decode('utf-8')
+        except UnicodeDecodeError:
+            pass
+        else:
+            actual_strategy = 'plain-small'
     # This local ledger includes preview/reference overhead and retrieval events.
     store.record({'operation': 'run', 'command_family': command_family(argv),
-                  'strategy': view.strategy, 'capture_complete': not (timed_out or limited.is_set()),
+                  'strategy': actual_strategy, 'capture_complete': not (timed_out or limited.is_set()),
                   'artifact_refs': [raw_ref, out_ref, err_ref, view.ref, view.diagnostic_ref],
                   'original_chars': len(body),
                   'emitted_chars': len(result_text), 'original_bytes': len(stdout)+len(stderr),
@@ -167,7 +177,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
                   'elapsed_seconds': elapsed})
     return RunResult(result_text, exit_code, out_ref, err_ref, raw_ref, elapsed,
                      timed_out, limited.is_set(), len(stdout), len(stderr),
-                     len(body), len(result_text), view.strategy, view.diagnostic_ref,
+                     len(body), len(result_text), actual_strategy, view.diagnostic_ref,
                      view.diagnostic_count, view.group_count, view.inventory_complete,
                      len(result_text) > max_chars, view.deferred_groups)
 
@@ -175,12 +185,12 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
 def run_batch(commands: list[list[str]], *, store: Store, jobs: int = 1,
               cwd: str | Path | None = None, timeout: float = 120,
               max_chars: int = 6000, max_output_bytes: int = 64*1024*1024,
-              strategy: str = 'auto', progressive: bool = False) -> list[RunResult]:
+              strategy: str = 'auto', progressive: bool = False, plain_small: bool = False) -> list[RunResult]:
     if not 1 <= jobs <= 8 or not 1 <= len(commands) <= 16:
         raise ValueError('Use 1–8 workers and 1–16 commands; parallel jobs must be independent')
     def one(command):
         return run_command(command, store=store, cwd=cwd, timeout=timeout,
-                           max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy, progressive=progressive)
+                           max_chars=max_chars, max_output_bytes=max_output_bytes, strategy=strategy, progressive=progressive, plain_small=plain_small)
     if jobs == 1:
         return [one(c) for c in commands]
     with ThreadPoolExecutor(max_workers=jobs) as pool:
