@@ -20,6 +20,11 @@ def _location(parser):
     parser.add_argument('--state-dir', type=Path, help='Dedicated artifact directory; default is private per-project cache')
 
 
+def _session_options(parser):
+    parser.add_argument('--session-id', help='Explicit local ledger session label')
+    parser.add_argument('--epoch', help='Context epoch; reset after host compaction')
+
+
 def _budget_options(parser):
     parser.add_argument('--adaptive', action='store_true', default=None, help='Choose smaller discovery/success targets; allow progressive whole-block diagnostic recall')
     parser.add_argument('--token-budget', type=int, help='Soft returned-text token target; default measurement estimates UTF-8 bytes / 4')
@@ -57,6 +62,7 @@ def make_parser():
     batch.add_argument('--jobs', type=int, default=1, help='1–8; parallel jobs must be independent')
     recall = sub.add_parser('recall', help='Retrieve archived output without rerunning the command')
     _location(recall)
+    _session_options(recall)
     recall.add_argument('ref')
     recall.add_argument('--start', type=int, default=1)
     recall.add_argument('--lines', type=int, default=80)
@@ -68,6 +74,7 @@ def make_parser():
     many = sub.add_parser('recall-many', help='Recall whole failure details in one call by F/D IDs, G representatives, or exact test identifiers')
     for diagnostic_parser in (diagnostics, many):
         _location(diagnostic_parser)
+        _session_options(diagnostic_parser)
         diagnostic_parser.add_argument('ref')
         diagnostic_parser.add_argument('--max-chars', type=int, default=6000, help='Soft target; complete requested evidence takes priority')
         diagnostic_parser.add_argument('--strategy', choices=['auto', 'pytest', 'compiler', 'structured'], default='auto')
@@ -76,6 +83,7 @@ def make_parser():
     many.add_argument('selectors', nargs='+')
     delta = sub.add_parser('diff-diagnostics', help='Compare explicit diagnostic snapshots without rerunning either command')
     _location(delta)
+    _session_options(delta)
     delta.add_argument('before')
     delta.add_argument('after')
     delta.add_argument('--max-chars', type=int, default=6000)
@@ -136,6 +144,7 @@ def make_parser():
     _location(stats)
     report = sub.add_parser('report', help='Local net payload savings by command/strategy, plus optional observed session usage')
     _location(report)
+    _session_options(report)
     report.add_argument('--session', type=Path, nargs='+', action='extend', default=[],
                         help='Explicit treatment session JSONL files (including subagents)')
     report.add_argument('--baseline-session', type=Path, nargs='+', action='extend', default=[],
@@ -145,6 +154,10 @@ def make_parser():
     compare = sub.add_parser('compare', help='Compare two audit JSON reports; never infer quota or money')
     compare.add_argument('before', type=Path)
     compare.add_argument('after', type=Path)
+    bench = sub.add_parser('benchmark', help='Plan or explicitly run isolated paired coding-agent trials')
+    bench.add_argument('manifest', type=Path)
+    bench.add_argument('--output', type=Path, required=True)
+    bench.add_argument('--apply', action='store_true', help='Execute commands in the trusted manifest; agent calls may be billed')
     worker = sub.add_parser('worker', help='Opt-in, bounded read-only request to an explicitly configured cheaper/local model')
     _location(worker)
     worker.add_argument('task')
@@ -246,7 +259,14 @@ def main(argv=None) -> int:
             from .audit import compare_reports
             _json(compare_reports(json.loads(args.before.read_text()), json.loads(args.after.read_text())))
             return 0
+        if args.action == 'benchmark':
+            from .benchmark import benchmark
+            result = benchmark(args.manifest, args.output, _launcher(), apply=args.apply)
+            _json(result)
+            return 0
         store = Store(args.root, args.state_dir)
+        if args.action in ('recall', 'recall-many', 'diagnostics', 'diff-diagnostics'):
+            store = store.scoped(args.session_id, args.epoch)
         if args.action in ('run', 'batch'):
             from .runner import run_batch, run_command
             kw = {'store':store, 'cwd':args.root, 'timeout':args.timeout,
@@ -320,7 +340,8 @@ def main(argv=None) -> int:
             return 0
         if args.action == 'report':
             from .report import usage_report
-            _json(usage_report(store, session_paths=args.session, baseline_paths=args.baseline_session))
+            _json(usage_report(store, session_paths=args.session, baseline_paths=args.baseline_session,
+                               session_id=args.session_id, epoch=args.epoch))
             return 0
         if args.action == 'worker':
             from .worker import ask_worker

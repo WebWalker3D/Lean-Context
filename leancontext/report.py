@@ -79,15 +79,27 @@ def _finish(bucket):
             'net_reduction_pct': round(100 * net / original, 2) if original else None}
 
 
-def usage_report(store: Store, *, session_paths=(), baseline_paths=()) -> dict:
+def usage_report(store: Store, *, session_paths=(), baseline_paths=(),
+                 session_id=None, epoch=None) -> dict:
     """Read the existing private ledger; do not read raw artifacts or send data."""
     if baseline_paths and not session_paths:
         raise ValueError('Supply --session when using --baseline-session')
+    if session_id is not None:
+        from .evidence import validate_scope
+        validate_scope(session_id, epoch or 'all', [])
+    elif epoch is not None:
+        raise ValueError('epoch requires session_id')
     total = _bucket()
+    source = _bucket()
+    source_refs = set()
+    context_ops = defaultdict(_bucket)
+    operations = defaultdict(int)
+    token_counts = defaultdict(lambda: {'measured_events':0,'emitted_tokens':0,'original_measured_events':0,'original_tokens':0})
+    deduplicated = 0
     commands, strategies = defaultdict(_bucket), defaultdict(_bucket)
     owners = defaultdict(set)
     recoveries = []
-    coverage = dict(events=0, unreadable_events=0, unpaired_captures=0,
+    coverage = dict(events=0, excluded_session_events=0, unscoped_events=0, unreadable_events=0, unpaired_captures=0,
                     incomplete_captures=0, unknown_capture_completeness=0,
                     unknown_command_captures=0, unknown_strategy_captures=0,
                     recovery_without_byte_count=0, other_events=0,
@@ -104,8 +116,29 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=()) -> dict:
         except (OSError, ValueError, RecursionError):
             coverage['unreadable_events'] += 1
             continue
+        if not event.get('session_id'):
+            coverage['unscoped_events'] += 1
+        if session_id is not None and (event.get('session_id') != session_id or
+                                       epoch is not None and event.get('epoch') != epoch):
+            coverage['excluded_session_events'] += 1
+            continue
         coverage['events'] += 1
         operation = event.get('operation')
+        if isinstance(operation, str) and len(operation) <= 64:
+            operations[operation] += 1
+        deduplicated += event.get('evidence_deduplicated') is True
+        measurement = event.get('token_measurement')
+        if isinstance(measurement, dict) and measurement.get('method') in (
+                'exact o200k_base BPE','exact cl100k_base BPE','estimate: ceil(UTF-8 bytes / 4)'):
+            measured = _count(measurement.get('tokens'))
+            if measured is not None:
+                bucket = token_counts[measurement['method']]
+                bucket['measured_events'] += 1
+                bucket['emitted_tokens'] += measured
+                original_count = _count(measurement.get('original_tokens'))
+                if original_count is not None:
+                    bucket['original_measured_events'] += 1
+                    bucket['original_tokens'] += original_count
         original = _count(event.get('original_bytes'))
         emitted = _count(event.get('emitted_bytes'))
         if isinstance(operation, str) and operation in _CAPTURES:
@@ -127,6 +160,14 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=()) -> dict:
                 bucket['expanded_captures'] += emitted > original
             for ref in _refs(event):
                 owners[ref].add((command, strategy))
+        elif isinstance(operation, str) and operation.startswith('context_') and _count(event.get('baseline_view_bytes')) is not None and emitted is not None:
+            base = event['baseline_view_bytes']
+            for bucket in (source, context_ops[operation]):
+                bucket['captures'] += 1
+                bucket['original_bytes'] += base
+                bucket['emitted_bytes'] += emitted
+                bucket['expanded_captures'] += emitted > base
+            source_refs.update(_refs(event))
         elif isinstance(operation, str) and operation in _RECOVERIES:
             recoveries.append((_refs(event), emitted))
         else:
@@ -134,6 +175,15 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=()) -> dict:
             coverage['other_emitted_bytes'] += emitted or 0
     unattributed = {key: {'calls': 0, 'bytes': 0} for key in ('command', 'strategy')}
     for refs, emitted in recoveries:
+        # Only a uniquely source-owned artifact is charged to source recovery.
+        # Unknown or mixed ownership stays in the original global capture bucket.
+        if refs & source_refs and not any(ref in owners for ref in refs):
+            source['recovery_calls'] += 1
+            if emitted is None:
+                coverage['recovery_without_byte_count'] += 1
+            else:
+                source['recovery_bytes'] += emitted
+            continue
         total['recovery_calls'] += 1
         if emitted is None:
             coverage['recovery_without_byte_count'] += 1
@@ -163,12 +213,20 @@ def usage_report(store: Store, *, session_paths=(), baseline_paths=()) -> dict:
         'token_estimate': 'Signed net bytes divided by 4; heuristic, not a tokenizer, provider bill, or quota measurement.',
         'scope': 'All readable project ledger events. Direct/bypassed host commands, transport envelopes, agent instructions and context replay are not observed. Other output has no comparable baseline and is reported separately.',
         'total': _finish(total),
+        'session_filter': {'session_id':session_id,'epoch':epoch},
+        'operations': dict(sorted(operations.items())),
+        'deduplicated_events': deduplicated,
+        'source_context': {'measurement':'Compared with the ordinary returned source view, not full native source reads; per-operation values exclude unattributed recovery.',
+                           'total': _finish(source), 'by_operation': {k:_finish(v) for k,v in sorted(context_ops.items())}},
+        'token_measurements_by_method': dict(sorted(token_counts.items())),
         'by_command': {key: _finish(commands[key]) for key in sorted(commands)},
         'by_strategy': {key: _finish(strategies[key]) for key in sorted(strategies)},
         'unattributed_recovery': unattributed,
         'coverage': coverage,
         'warnings': warnings,
     }
+    if session_id is not None:
+        report['scope'] = 'Only ledger events explicitly labeled with this session/epoch. Untagged or other sessions are excluded; provider logs are a separate measurement.'
     if session_paths:
         from .audit import audit_paths, compare_reports
         report['observed_session_usage'] = audit_paths(list(session_paths))

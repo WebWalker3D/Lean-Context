@@ -85,6 +85,7 @@ def context_action(store: Store, args: dict) -> dict:
         raise ValueError('progressive is a boolean for diagnostics only')
     from .evidence import validate_scope
     validate_scope(args.get('session_id'), args.get('epoch'), args.get('known_refs'))
+    store = store.scoped(args.get('session_id'), args.get('epoch'))
     if op == 'stats':
         return store.stats()
     if op == 'diff_diagnostics':

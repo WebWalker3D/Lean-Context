@@ -233,6 +233,9 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
         result_text, evidence_receipt, evidence_response, deduplicated = run_evidence(
             store, scope, key, result_text, status_text=header + footer, max_chars=cap)
     result_text, token_measurement = meter.finish(result_text)
+    if token_measurement:
+        token_measurement['original_tokens'] = meter.count(out_text + err_text)
+        token_measurement['original_basis'] = 'decoded captured stdout followed by stderr, without wrapper framing'
     # This local ledger includes preview/reference overhead and retrieval events.
     store.record({'operation': 'run', 'command_family': command_family(argv),
                   'strategy': actual_strategy, 'capture_complete': not (timed_out or limited.is_set()),

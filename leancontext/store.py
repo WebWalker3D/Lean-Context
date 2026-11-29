@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+from copy import copy
 import hashlib
 import json
 import os
@@ -91,8 +92,16 @@ class Store:
     def info(self, ref: str) -> dict:
         return json.loads(self._path(ref, '.json').read_text(encoding='utf-8'))
 
+    def scoped(self, session_id=None, epoch=None):
+        """Return an event-labeling view of this store; never mutate shared request state."""
+        from .evidence import validate_scope
+        scope = validate_scope(session_id, epoch, [])
+        result = copy(self)
+        result._event_scope = {'session_id':scope[0], 'epoch':scope[1]} if scope else {}
+        return result
+
     def record(self, event: dict) -> None:
-        obj = dict(event)
+        obj = {**getattr(self, '_event_scope', {}), **event}
         obj.setdefault('timestamp', time.time())
         name = f'{time.time_ns()}-{uuid.uuid4().hex}.json'
         _atomic(self.base / 'events' / name, json.dumps(obj, ensure_ascii=False).encode('utf-8'))
