@@ -93,44 +93,21 @@ def compact_events(store, *, days=7, apply=False):
     if type(days) is not int or not 0<=days<=36500:
         raise ValueError('Ledger days must be an integer 0–36500')
     cutoff=time.time()-days*86400
-    groups=[]
-    current=[]
-    used=0
-    invalid=0
-    for path in sorted((store.base/'events').glob('*.json')):
-        try:
-            if path.is_symlink() or not _EVENT_NAME.fullmatch(path.name):
-                raise ValueError('Unsafe event')
-            if path.stat().st_mtime>=cutoff:
-                continue
-            if path.stat().st_size>_PACK_LIMIT:
-                raise ValueError('Oversize event')
-            raw=path.read_bytes()
-            obj=_event(raw)
-            line=(json.dumps({'name':path.name,'event':obj},ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
-            if len(line)>_PACK_LIMIT:
-                raise ValueError('Oversize packed row')
-        except (OSError,ValueError,TypeError,RecursionError):
-            invalid+=1
-            continue
-        if current and (used+len(line)>_PACK_LIMIT or len(current)>=_ROW_LIMIT):
-            groups.append(current)
-            current=[]
-            used=0
-        current.append((path,raw,line))
-        used+=len(line)
-    if current:
-        groups.append(current)
-    result={'dry_run':not apply,'eligible_events':sum(len(g) for g in groups),
-            'packs_planned':len(groups),'skipped_invalid':invalid,'packed_events':0,'removed_loose_events':0,
-            'changed_during_apply':0,'bytes_before':0,'pack_bytes':0}
-    for group in groups:
+    result={'dry_run':not apply,'eligible_events':0,'packs_planned':0,'skipped_invalid':0,
+            'packed_events':0,'removed_loose_events':0,'changed_during_apply':0,
+            'bytes_before':0,'pack_bytes':0}
+
+    def finish(group):
+        if not group:
+            return
+        result['eligible_events']+=len(group)
+        result['packs_planned']+=1
         raw=b''.join(line for _,_,line in group)
         packed=gzip.compress(raw,compresslevel=5,mtime=0)
         result['bytes_before']+=sum(len(data) for _,data,_ in group)
         result['pack_bytes']+=len(packed)
         if not apply:
-            continue
+            return
         directory=store.base/'event-packs'
         _private_dir(directory)
         dest=directory/('pack-'+hashlib.sha256(raw).hexdigest()+'.jsonl.gz')
@@ -151,4 +128,31 @@ def compact_events(store, *, days=7, apply=False):
                 result['removed_loose_events']+=1
             except OSError:
                 result['changed_during_apply']+=1
+
+    current=[]
+    used=0
+    for path in sorted((store.base/'events').glob('*.json')):
+        try:
+            if path.is_symlink() or not _EVENT_NAME.fullmatch(path.name):
+                raise ValueError('Unsafe event')
+            info=path.stat()
+            if info.st_mtime>=cutoff:
+                continue
+            if info.st_size>_PACK_LIMIT:
+                raise ValueError('Oversize event')
+            raw=path.read_bytes()
+            obj=_event(raw)
+            line=(json.dumps({'name':path.name,'event':obj},ensure_ascii=False,separators=(',',':'))+'\n').encode('utf-8')
+            if len(line)>_PACK_LIMIT:
+                raise ValueError('Oversize packed row')
+        except (OSError,ValueError,TypeError,RecursionError):
+            result['skipped_invalid']+=1
+            continue
+        if current and (used+len(line)>_PACK_LIMIT or len(current)>=_ROW_LIMIT):
+            finish(current)
+            current=[]
+            used=0
+        current.append((path,raw,line))
+        used+=len(line)
+    finish(current)
     return result

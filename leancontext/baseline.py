@@ -104,6 +104,8 @@ def previous_baseline(store,key):
         ref=value.get('ref')
         if not isinstance(ref,str) or not _REF.fullmatch(ref):
             return None
+        if store.info(ref).get('kind')!='diagnostic-snapshot':
+            return None
         report,raw_ref=_load_report(store,ref)
         if not qualified(report) or not store._path(raw_ref,'.gz').is_file():
             return None
