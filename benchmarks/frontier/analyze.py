@@ -144,19 +144,26 @@ def _verify(directory: Path) -> dict | None:
     return {"passed": bool(data.get("passed")), "checks": checks}
 
 
+def r_mtime(directory: Path) -> float:
+    """Start order proxy: the trial directory is created when its trial starts."""
+    try:
+        return min(p.stat().st_mtime for p in directory.iterdir())
+    except (OSError, ValueError):
+        return directory.stat().st_mtime
+
+
 def collect(run_dirs: list[Path]) -> list[dict]:
     trials = []
     for run in run_dirs:
         program = json.loads((run / "program.json").read_text())
         position = 0
         for row in program.get("runs") or []:
-            report_path = Path(row["output"]) / "report.json"
-            if not report_path.exists():
-                partial = Path(row["output"]) / "partial.json"
-                report = json.loads(partial.read_text()) if partial.exists() else {"trials": []}
-            else:
-                report = json.loads(report_path.read_text())
-            for trial in report.get("trials", []):
+            # Read each trial's own record: a run's report.json can omit trials
+            # (repetition 2 for Claude had two harness processes share outputs).
+            records = sorted(Path(row["output"]).glob("pair-*-*/trial.json"))
+            ordered = sorted((json.loads(r.read_text()) for r in records),
+                             key=lambda t: r_mtime(Path(row["output"]) / f"pair-{t['pair']:02d}-{t['arm']}"))
+            for trial in ordered:
                 position += 1
                 host, workload = row["host"], row["workload"]
                 directory = Path(row["output"]) / f"pair-{trial['pair']:02d}-{trial['arm']}"
