@@ -29,8 +29,16 @@ SOURCE_ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from build_repo import build  # noqa: E402
 
-INSTALLED_PYZ = Path.home() / ".local/share/leancontext-0.5.0/leancontext.pyz"
-TREATMENT_LAUNCHER = ["/usr/bin/python3", str(INSTALLED_PYZ)]
+# Pinned treatment builds. Each is a zipapp of the matching release tag.
+TREATMENTS = {
+    # v0.5.0: MCP + long instructions (first study, results/).
+    "0.5.0": {"pyz": Path.home() / ".local/share/leancontext-0.5.0/leancontext.pyz", "mcp": None},
+    # v0.5.1: default wrapper-only integration, no MCP (repeat study, results-0.5.1/).
+    "0.5.1": {"pyz": Path.home() / ".local/share/leancontext-0.5.1/leancontext.pyz", "mcp": False},
+    # v0.5.1 plus commit 1b1a735 (tail-safe reports, compact parametrized siblings).
+    "0.5.1+1b1a735": {"pyz": Path.home() / ".local/share/leancontext-0.5.1-1b1a735/leancontext.pyz", "mcp": False},
+}
+INSTALLED_PYZ = TREATMENTS["0.5.0"]["pyz"]
 HARNESS = [sys.executable, str(SOURCE_ROOT / "leancontext_launcher.py")]
 
 HOSTS = {
@@ -74,15 +82,23 @@ def _version(argv):
         return f"unavailable: {exc}"
 
 
-def manifest(host, workload, repo, commit, frozen, seed, worktree_root, *, prompt=None, verify=None, timeout=1800):
+def manifest(host, workload, repo, commit, frozen, seed, worktree_root, *, prompt=None, verify=None, timeout=1800,
+             treatment="0.5.0"):
     spec = HOSTS[host]
+    pinned = TREATMENTS[treatment]
+    # The Codex MCP overrides only apply to the MCP-based v0.5.0 integration;
+    # v0.5.1 wrapper-only treatment installs no MCP server at all.
+    with_mcp_overrides = "treatment_argv" in spec and pinned["mcp"] is None
     return {
         "repo": repo, "commit": commit, "agent": host, "workload": workload,
-        "agent_argv": spec["argv"],
-        **({"treatment_argv": spec["treatment_argv"]} if "treatment_argv" in spec else {}),
+        # Without treatment-only arguments the placeholder is dropped (both arms).
+        "agent_argv": spec["argv"] if with_mcp_overrides else [a for a in spec["argv"] if a != "{treatment_args}"],
+        **({"treatment_argv": spec["treatment_argv"]} if with_mcp_overrides else {}),
+        **({"mcp": pinned["mcp"]} if pinned["mcp"] is not None else {}),
         "prompt": prompt or (frozen / "workloads" / workload / "prompt.md").read_text(encoding="utf-8").strip(),
         "verify_argv": verify or ["/usr/bin/python3", str(frozen / "verify.py"), workload, "{worktree}"],
-        "verify_outside_worktree": True, "profile": "balanced", "treatment_launcher": TREATMENT_LAUNCHER,
+        "verify_outside_worktree": True, "profile": "balanced",
+        "treatment_launcher": ["/usr/bin/python3", str(pinned["pyz"])],
         "worktree_root": str(worktree_root), "repetitions": 1, "seed": seed, "timeout": timeout,
         # pytest-xvfb (installed in the host Python) hangs inside Codex's
         # sandbox when autoloaded; disabled identically for every arm and host.
@@ -112,6 +128,8 @@ def main() -> int:
     parser.add_argument("--hosts", nargs="+", default=list(HOSTS), choices=list(HOSTS))
     parser.add_argument("--workloads", nargs="+", default=list(WORKLOADS), choices=list(WORKLOADS))
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--treatment", choices=list(TREATMENTS), default="0.5.0",
+                        help="Pinned LeanContext build used by the treatment arm")
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True)
@@ -130,12 +148,14 @@ def main() -> int:
                       "you used LeanContext (YES/NO).")
             jobs.append((host, "preflight", manifest(host, "preflight", repo_info["repos"]["implement"],
                          repo_info["commits"]["implement"], frozen, rng.randrange(2**32), neutral / "w",
-                         prompt=prompt, verify=["/usr/bin/true"], timeout=300)))
+                         prompt=prompt, verify=["/usr/bin/true"], timeout=300,
+                         treatment=args.treatment)))
     else:
         for host in args.hosts:
             for workload in args.workloads:
                 jobs.append((host, workload, manifest(host, workload, repo_info["repos"][workload],
-                             repo_info["commits"][workload], frozen, rng.randrange(2**32), neutral / "w")))
+                             repo_info["commits"][workload], frozen, rng.randrange(2**32), neutral / "w",
+                             treatment=args.treatment)))
     rng.shuffle(jobs)
     order = []
     for index, (host, workload, data) in enumerate(jobs):
@@ -144,10 +164,10 @@ def main() -> int:
         order.append({"index": index, "host": host, "workload": workload, "manifest": str(path),
                       "harness_seed": data["seed"]})
     program = {"format": "leancontext-frontier-program-v1", "master_seed": args.seed,
-               "repetition": args.repetition, "preflight": args.preflight, "repo": repo_info,
+               "repetition": args.repetition, "preflight": args.preflight, "treatment": args.treatment, "repo": repo_info,
                "order": order, "versions": {
                    "claude": _version(["claude", "--version"]), "codex": _version(["codex", "--version"]),
-                   "leancontext_treatment": _version([*TREATMENT_LAUNCHER, "--version"]),
+                   "leancontext_treatment": _version(["/usr/bin/python3", str(TREATMENTS[args.treatment]["pyz"]), "--version"]),
                    "harness_git": _version(["git", "-C", str(SOURCE_ROOT), "rev-parse", "HEAD"]),
                    "python": sys.version.split()[0]},
                "hosts": {h: {k: v for k, v in HOSTS[h].items()} for h in args.hosts},

@@ -1,5 +1,33 @@
 # LeanContext progress
 
+## Status (2026-11-30): paused after a negative conclusion
+
+**Where things stand.** Three paired frontier CLI studies (52 valid trials) showed no token saving, and correctness was never harmed. Host probes then showed why:
+
+- Claude Code caps failed-command output at about 10 KB.
+- Codex caps tool output at about 10k tokens.
+- Claude's failure hook cannot replace output.
+
+Output compression therefore cannot meaningfully cut token use on these CLIs. See [conclusion](docs/FRONTIER_CONCLUSION.md). The token-saving work is paused, not abandoned.
+
+**Unreleased on main.** The `Unreleased` CHANGELOG entry holds commit 1b1a735: tail-safe diagnostic reports (failure index last) and compact parametrized siblings. Nothing is dropped and the tests pass, but it is unpublished and not shown to save tokens.
+
+**When to revisit.** Re-check `benchmarks/frontier/probes/` first. Revisit if either host removes or raises its tool-output cap, or if Claude's `PostToolUseFailure` hook starts honouring `updatedToolOutput`. A non-token angle is also possible: evidence retention, meaning the archived full output beyond the host cap, a failure index and recall. If you pursue that, measure correctness or recovery rather than tokens.
+
+**How to rerun the benchmark.**
+
+1. Rebuild the treatment: `python3 benchmarks/frontier/build_treatment.py REF NAME` (see the script for the TREATMENTS names).
+2. Run the program: `python3 benchmarks/frontier/run_program.py OUT --neutral-root /tmp/srbench-X --seed N --repetition R --treatment NAME [--hosts ...] [--workloads ...]`.
+3. Analyze: `python3 benchmarks/frontier/analyze.py OUT... --out benchmarks/frontier/results-NAME`.
+
+Points to know before you run it:
+
+- Run a `--preflight` first.
+- Claude's 5-hour usage limit blocked 4 trials in the first study.
+- `codex exec` needs stdin closed (`< /dev/null`) when run by hand.
+
+**Private data, not in the repo.** Raw trial transcripts for all studies are in `~/.local/share/leancontext-benchmark-runs/` (mode 700). The committed results are sanitized counters derived from them.
+
 ## 0.5.1
 
 Published the first real frontier CLI benchmark evidence for v0.5.0, including negative results, and corrected integration overhead with wrapper-only defaults, optional MCP, workspace cache and evidence-first balanced diagnostics. See [benchmark report](docs/FRONTIER_BENCHMARKS.md), [migration guide](docs/LOW_OVERHEAD.md), and [release notes](docs/RELEASE_0.5.1.md). No new authenticated measurements of the corrections are claimed.

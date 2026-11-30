@@ -119,7 +119,7 @@ def _claude_crosscheck(trial: dict, usage: dict) -> dict | None:
 
 
 def _ledger(trial: dict) -> dict | None:
-    reports = [r for r in (trial.get("local_ledger"), trial.get("external_ledger")) if r]
+    reports = [r for r in (trial.get("local_ledger"), trial.get("external_ledger"), trial.get("workspace_ledger")) if r]
     if not reports:
         return None
     out = {"events": 0, "operations": {}, "original_bytes": 0, "emitted_bytes": 0, "recovery_calls": 0,

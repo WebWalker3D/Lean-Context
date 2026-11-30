@@ -1,0 +1,224 @@
+{
+  "by_workload": [
+    {
+      "baseline": {
+        "non_cache_read_tokens": 41290,
+        "output_tokens": 4595,
+        "passed": 2,
+        "tool_calls": 13,
+        "total_tokens": 396348,
+        "wall_seconds": 49.3
+      },
+      "host": "claude",
+      "non_cache_read_tokens_pct": 35.5,
+      "output_tokens_pct": 8.4,
+      "pairs": 2,
+      "tool_calls_pct": 7.7,
+      "total_tokens_pct": 16.4,
+      "treatment": {
+        "non_cache_read_tokens": 55947,
+        "output_tokens": 4979,
+        "passed": 2,
+        "tool_calls": 14,
+        "total_tokens": 461250,
+        "wall_seconds": 52.2
+      },
+      "wall_seconds_pct": 5.9,
+      "workload": "debug"
+    },
+    {
+      "baseline": {
+        "non_cache_read_tokens": 83627,
+        "output_tokens": 1562,
+        "passed": 2,
+        "tool_calls": 16,
+        "total_tokens": 282795,
+        "wall_seconds": 56.4
+      },
+      "host": "codex",
+      "non_cache_read_tokens_pct": -45.7,
+      "output_tokens_pct": 11.1,
+      "pairs": 2,
+      "tool_calls_pct": 6.2,
+      "total_tokens_pct": 11.1,
+      "treatment": {
+        "non_cache_read_tokens": 45412,
+        "output_tokens": 1736,
+        "passed": 2,
+        "tool_calls": 17,
+        "total_tokens": 314084,
+        "wall_seconds": 58.6
+      },
+      "wall_seconds_pct": 3.9,
+      "workload": "debug"
+    }
+  ],
+  "hosts": {
+    "claude": {
+      "baseline": {
+        "agent_seconds": 48.2,
+        "leancontext_calls": 0,
+        "pass_rate": 1.0,
+        "passed": 2,
+        "tokens": {
+          "cache_creation_input_tokens": 36665,
+          "cached_input_tokens": 355058,
+          "input_tokens": 391753,
+          "non_cache_read_tokens": 41290,
+          "output_tokens": 4595,
+          "reasoning_output_tokens": 493,
+          "total_tokens": 396348,
+          "uncached_input_tokens": 30
+        },
+        "tool_calls": 13,
+        "total_tokens_per_correct_solution": 198174,
+        "trials": 2,
+        "trials_with_leancontext_use": 0,
+        "uncached_input_plus_output_per_correct_solution": 2312,
+        "wall_seconds": 49.3
+      },
+      "blocked_trials": 0,
+      "change": {
+        "cache_creation_input_tokens": 38.9,
+        "cached_input_tokens": 14.2,
+        "input_tokens": 16.5,
+        "non_cache_read_tokens": 35.5,
+        "output_tokens": 8.4,
+        "reasoning_output_tokens": 58.0,
+        "tool_calls": 7.7,
+        "total_tokens": 16.4,
+        "uncached_input_tokens": 0.0,
+        "wall_seconds": 5.9
+      },
+      "median_pair_non_cache_read_change_pct": 36.4,
+      "median_pair_total_token_change_pct": 17.0,
+      "pairs_treatment_fewer_total_tokens": 0,
+      "per_pair_non_cache_read_change_pct": [
+        23.4,
+        49.4
+      ],
+      "per_pair_total_token_change_pct": [
+        28.5,
+        5.5
+      ],
+      "treatment": {
+        "agent_seconds": 50.7,
+        "leancontext_calls": 2,
+        "pass_rate": 1.0,
+        "passed": 2,
+        "tokens": {
+          "cache_creation_input_tokens": 50938,
+          "cached_input_tokens": 405303,
+          "input_tokens": 456271,
+          "non_cache_read_tokens": 55947,
+          "output_tokens": 4979,
+          "reasoning_output_tokens": 779,
+          "total_tokens": 461250,
+          "uncached_input_tokens": 30
+        },
+        "tool_calls": 14,
+        "total_tokens_per_correct_solution": 230625,
+        "trials": 2,
+        "trials_with_leancontext_use": 2,
+        "uncached_input_plus_output_per_correct_solution": 2504,
+        "wall_seconds": 52.2
+      },
+      "treatment_ledger": {
+        "automatic_baseline_events": 0,
+        "deduplicated_events": 0,
+        "emitted_bytes": 43460,
+        "events": 2,
+        "gross_bytes_avoided": 15068,
+        "net_bytes_avoided": 15068,
+        "original_bytes": 58528,
+        "recovery_bytes": 0,
+        "recovery_calls": 0,
+        "source_context_captures": 0,
+        "source_context_net_bytes_avoided": 0
+      }
+    },
+    "codex": {
+      "baseline": {
+        "agent_seconds": 55.3,
+        "leancontext_calls": 0,
+        "pass_rate": 1.0,
+        "passed": 2,
+        "tokens": {
+          "cache_creation_input_tokens": 0,
+          "cached_input_tokens": 199168,
+          "input_tokens": 281233,
+          "non_cache_read_tokens": 83627,
+          "output_tokens": 1562,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 282795,
+          "uncached_input_tokens": 82065
+        },
+        "tool_calls": 16,
+        "total_tokens_per_correct_solution": 141398,
+        "trials": 2,
+        "trials_with_leancontext_use": 0,
+        "uncached_input_plus_output_per_correct_solution": 41814,
+        "wall_seconds": 56.4
+      },
+      "blocked_trials": 0,
+      "change": {
+        "cache_creation_input_tokens": null,
+        "cached_input_tokens": 34.9,
+        "input_tokens": 11.1,
+        "non_cache_read_tokens": -45.7,
+        "output_tokens": 11.1,
+        "reasoning_output_tokens": null,
+        "tool_calls": 6.2,
+        "total_tokens": 11.1,
+        "uncached_input_tokens": -46.8,
+        "wall_seconds": 3.9
+      },
+      "median_pair_non_cache_read_change_pct": -45.85,
+      "median_pair_total_token_change_pct": 10.95,
+      "pairs_treatment_fewer_total_tokens": 1,
+      "per_pair_non_cache_read_change_pct": [
+        -42.2,
+        -49.5
+      ],
+      "per_pair_total_token_change_pct": [
+        25.0,
+        -3.1
+      ],
+      "treatment": {
+        "agent_seconds": 57.2,
+        "leancontext_calls": 3,
+        "pass_rate": 1.0,
+        "passed": 2,
+        "tokens": {
+          "cache_creation_input_tokens": 0,
+          "cached_input_tokens": 268672,
+          "input_tokens": 312348,
+          "non_cache_read_tokens": 45412,
+          "output_tokens": 1736,
+          "reasoning_output_tokens": 64,
+          "total_tokens": 314084,
+          "uncached_input_tokens": 43676
+        },
+        "tool_calls": 17,
+        "total_tokens_per_correct_solution": 157042,
+        "trials": 2,
+        "trials_with_leancontext_use": 2,
+        "uncached_input_plus_output_per_correct_solution": 22706,
+        "wall_seconds": 58.6
+      },
+      "treatment_ledger": {
+        "automatic_baseline_events": 0,
+        "deduplicated_events": 0,
+        "emitted_bytes": 44758,
+        "events": 3,
+        "gross_bytes_avoided": 17122,
+        "net_bytes_avoided": 17122,
+        "original_bytes": 61880,
+        "recovery_bytes": 0,
+        "recovery_calls": 0,
+        "source_context_captures": 0,
+        "source_context_net_bytes_avoided": 0
+      }
+    }
+  }
+}

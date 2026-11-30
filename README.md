@@ -202,6 +202,8 @@ data, counterexamples and product findings:
 
 The v0.5.1 integration fixes are described in [LOW_OVERHEAD.md](docs/LOW_OVERHEAD.md). The table above is historical v0.5.0 evidence, not a measurement of the revised implementation.
 
+**Conclusion after three studies (52 valid trials) and host probes:** neither v0.5.1 (+16.0% Claude, +6.6% Codex) nor a follow-up fix showed a saving. Both CLIs already cap tool output before the model sees it: Claude about 10 KB on failure, Codex about 10k tokens. Claude's hook cannot replace failed-command output. Output compression therefore cannot meaningfully reduce frontier CLI token use. See [docs/FRONTIER_CONCLUSION.md](docs/FRONTIER_CONCLUSION.md).
+
 ## Results: what is measured
 
 These are local payload measurements, **not billed-token, quota, or whole-agent
