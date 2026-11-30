@@ -53,6 +53,16 @@ class Store:
 
     @staticmethod
     def default_state_dir(root, *, cache_home=None):
+        override = cache_home or os.environ.get('LEANCONTEXT_CACHE_HOME')
+        if override:
+            return Store.global_state_dir(root,cache_home=override)
+        from .policy import load_config,workspace_cache
+        if load_config(root)['cache_location']=='project':
+            return workspace_cache(root)
+        return Store.global_state_dir(root)
+
+    @staticmethod
+    def global_state_dir(root, *, cache_home=None):
         cache = Path(cache_home or os.environ.get('LEANCONTEXT_CACHE_HOME') or
                      os.environ.get('XDG_CACHE_HOME') or Path.home()/'.cache')
         namespace = hashlib.sha256(os.fsencode(Path(root).resolve())).hexdigest()[:16]

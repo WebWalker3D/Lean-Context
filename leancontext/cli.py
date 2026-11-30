@@ -128,15 +128,19 @@ def make_parser():
     setup = sub.add_parser('setup', help='Configure one project; preserve existing settings and make backups')
     setup.add_argument('--root', type=Path, default=Path.cwd())
     setup.add_argument('--agent', choices=['codex','claude','both'], default='both')
-    setup.add_argument('--hooks', action='store_true', help='Opt in to supported successful Claude Bash output filtering')
+    setup.add_argument('--hooks', action=argparse.BooleanOptionalAction, default=None, help='Opt in to supported successful Claude Bash output filtering')
     setup.add_argument('--dry-run', action='store_true')
     setup.add_argument('--profile', choices=['conservative','balanced','aggressive'])
+    setup.add_argument('--mcp', action=argparse.BooleanOptionalAction, default=False, help='Opt into project MCP; default is minimal wrapper-only integration')
+    setup.add_argument('--cache-location', choices=['project','global'], default='project', help='Use Git-excluded workspace cache or legacy global cache')
     upgrade = sub.add_parser('upgrade', help='Refresh project integration to the current launcher; preserve other settings')
     upgrade.add_argument('--root', type=Path, default=Path.cwd())
     upgrade.add_argument('--agent', choices=['codex','claude','both'], default='both')
-    upgrade.add_argument('--hooks', action='store_true', help='Refresh the optional Claude hook too')
+    upgrade.add_argument('--hooks', action=argparse.BooleanOptionalAction, default=None, help='Refresh the optional Claude hook too')
     upgrade.add_argument('--dry-run', action='store_true')
     upgrade.add_argument('--profile', choices=['conservative','balanced','aggressive'])
+    upgrade.add_argument('--mcp', action=argparse.BooleanOptionalAction, default=False, help='Opt into project MCP; default is minimal wrapper-only integration')
+    upgrade.add_argument('--cache-location', choices=['project','global'], default='project', help='Use Git-excluded workspace cache or legacy global cache')
     uninstall = sub.add_parser('uninstall', help='Remove managed project integration, keep artifacts and backups')
     uninstall.add_argument('--root', type=Path, default=Path.cwd())
     uninstall.add_argument('--agent', choices=['codex','claude','both'], default='both')
@@ -282,7 +286,8 @@ def main(argv=None) -> int:
             if args.action == 'uninstall':
                 result = uninstall_project(args.root, args.agent, dry_run=args.dry_run)
             else:
-                result = setup_project(args.root, args.agent, _launcher(), hooks=args.hooks, dry_run=args.dry_run, profile=args.profile)
+                result = setup_project(args.root, args.agent, _launcher(), hooks=args.hooks, dry_run=args.dry_run,
+                                       profile=args.profile, mcp=args.mcp, cache_location=args.cache_location)
             if args.dry_run:
                 _json(result)
             else:

@@ -72,11 +72,13 @@ def project_health(root,launcher,*,state_dir=None,host_checks=None):
             notes.append(f'{agent} CLI not found on PATH')
         if configuration['status']!='configured':
             notes.append(f'Project integration: {configuration["status"]}')
-        if not origins.get('mcp'):
-            notes.append('No local MCP tool calls observed in this project ledger')
+        if configuration.get('mcp')=='configured' and not origins.get('mcp'):
+            notes.append('No local MCP tool calls observed; check live project trust only if using optional MCP')
+        if configuration.get('integration')=='wrapper-only' and not origins.get('runner'):
+            notes.append('No wrapped command captures observed; native short commands need no wrapper')
         if agent=='claude' and configuration.get('optional_hook')=='configured' and not origins.get('claude_hook'):
             notes.append('No compressed Claude hook output observed; short or unsupported outputs pass through')
-        checks[agent]={'installed':installed,'configuration':configuration['status'],
+        checks[agent]={'installed':installed,'configuration':configuration['status'], 'integration':configuration.get('integration'),
                        'host_adoption_verified':False,'notes':notes}
     return {'project':project,'policy':effective(root),'storage':storage,
             'observed_local_adoption':{'events_by_origin':origins,'events_by_profile':report['by_profile'],

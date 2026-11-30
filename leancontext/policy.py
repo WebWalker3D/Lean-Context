@@ -17,8 +17,8 @@ def parse_config(text=''):
     if len(text.encode('utf-8')) > 65536:
         raise ValueError('LeanContext config exceeds 64 KiB')
     value = json.loads(text) if text.strip() else {}
-    if not isinstance(value, dict) or set(value) - {'version','profile','storage'}:
-        raise ValueError('LeanContext config accepts only version, profile and storage')
+    if not isinstance(value, dict) or set(value) - {'version','profile','storage','cache_location'}:
+        raise ValueError('LeanContext config accepts only version, profile, storage and cache_location')
     if type(value.get('version',1)) is not int or value.get('version',1) != 1:
         raise ValueError('Unsupported LeanContext config version')
     profile = value.get('profile','conservative')
@@ -32,7 +32,10 @@ def parse_config(text=''):
         low,high = (1,1048576) if key=='max_mb' else (0,36500)
         if type(val) is not int or not low <= val <= high:
             raise ValueError(f'Storage {key} must be an integer {low}–{high}')
-    return {'version':1,'profile':profile,'storage':storage}
+    cache_location=value.get('cache_location','global')
+    if cache_location not in ('project','global'):
+        raise ValueError('cache_location must be project or global')
+    return {'version':1,'profile':profile,'storage':storage,'cache_location':cache_location}
 
 
 def load_config(root):
@@ -50,15 +53,17 @@ def effective(root, profile=None):
     name=config['profile'] if profile is None else profile
     if name not in PROFILES:
         raise ValueError('Unknown LeanContext profile')
-    return {'profile':name, **_PRESETS[name], 'storage':config['storage']}
+    return {'profile':name, **_PRESETS[name], 'storage':config['storage'],'cache_location':config['cache_location']}
 
 
-def merged_config(text, *, profile=None, storage=None):
+def merged_config(text, *, profile=None, storage=None, cache_location=None):
     value=parse_config(text)
     if profile is not None:
         value['profile']=profile
     if storage:
         value['storage'].update(storage)
+    if cache_location is not None:
+        value['cache_location']=cache_location
     return json.dumps(parse_config(json.dumps(value)),indent=2,sort_keys=True)+'\n'
 
 
@@ -99,3 +104,22 @@ def discover_root(cwd):
         if (root/'.git').exists() or (root/'.git').is_symlink():
             break
     return cwd
+
+
+def workspace_cache(root, *, require_ignore=True):
+    """Validate managed workspace cache location before writing evidence."""
+    from .install import _checked_path
+    root=Path(root).resolve()
+    folder=root/'.leancontext'
+    state=folder/'state'
+    for path in (folder,state):
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise ValueError('Unsafe project cache directory; use --state-dir or repair .leancontext/state')
+        if path.exists() and path.resolve()!=path:
+            raise ValueError('Project cache resolves outside its declared path')
+    ignore=_checked_path(root,'.leancontext/.gitignore')
+    if require_ignore:
+        lines=ignore.read_text(encoding='utf-8').splitlines() if ignore.is_file() else []
+        if not lines or lines[-1]!='/state/':
+            raise ValueError('Project cache ignore rule is missing; run leancontext upgrade before capturing evidence')
+    return state

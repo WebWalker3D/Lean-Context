@@ -1,6 +1,7 @@
 """Project-only installation, preservation, and dry-run behavior."""
 
 import importlib
+from functools import partial
 import json
 from pathlib import Path
 import shlex
@@ -20,7 +21,7 @@ class ProjectInstallTests(unittest.TestCase):
         self.root = self.root.resolve()
         self.launcher = ["/opt/python 3/bin/python3", "/tools/lean context.pyz"]
         try:
-            self.setup = importlib.import_module("leancontext.install").setup_project
+            self.setup = partial(importlib.import_module("leancontext.install").setup_project,mcp=True)
         except ModuleNotFoundError:
             self.fail("The project installer has not been implemented")
 
@@ -31,7 +32,7 @@ class ProjectInstallTests(unittest.TestCase):
         paths = {Path(item["path"]).relative_to(self.root).as_posix()
                  for item in report["files"]}
         self.assertEqual(paths, {".codex/config.toml", "AGENTS.md", ".mcp.json",
-                                 "CLAUDE.md", ".claude/settings.local.json"})
+                                 "CLAUDE.md", ".claude/settings.local.json", ".leancontext/config.json", ".leancontext/.gitignore"})
         self.assertTrue(all(item["content"] for item in report["files"]))
         self.assertEqual(list(self.root.iterdir()), [])
 
@@ -55,7 +56,7 @@ class ProjectInstallTests(unittest.TestCase):
         self.assertNotIn("approval_mode", server)
         self.assertIn(b"# keep this comment\r\n", target.read_bytes())
         self.assertTrue(instructions.read_text().startswith("# Existing instructions\nKeep my workflow.\n"))
-        self.assertIn(shlex.join(self.launcher + ["run", "--root", str(self.root), "--"]),
+        self.assertIn(shlex.join(self.launcher + ["run", "--"]),
                       instructions.read_text())
         entry = next(item for item in report["files"] if item["path"] == str(target))
         self.assertEqual(Path(entry["backup"]).read_bytes(), prior)

@@ -71,14 +71,14 @@ class CLITests(unittest.TestCase):
         self.assertEqual(report['session_comparison']['metrics']['input_tokens']['reduction_pct'], 50)
 
     def test_doctor_canary_and_project_lifecycle(self):
-        r = self.run_cli('setup', '--root', self.root, '--agent', 'both', '--hooks')
+        r = self.run_cli('setup', '--root', self.root, '--agent', 'both', '--hooks', '--mcp')
         self.assertEqual(r.returncode, 0, r.stderr)
         r = self.run_cli('doctor', '--root', self.root, '--canary')
         self.assertEqual(r.returncode, 0, r.stderr)
         report = json.loads(r.stdout)
         self.assertTrue(report['canary']['passed'])
         self.assertEqual(report['project']['agents']['codex']['status'], 'configured')
-        r = self.run_cli('upgrade', '--root', self.root, '--agent', 'both', '--hooks')
+        r = self.run_cli('upgrade', '--root', self.root, '--agent', 'both', '--hooks', '--mcp')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(json.loads(r.stdout)['changed'])
         r = self.run_cli('uninstall', '--root', self.root, '--agent', 'both')
