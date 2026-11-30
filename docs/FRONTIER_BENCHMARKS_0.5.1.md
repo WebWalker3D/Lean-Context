@@ -82,3 +82,34 @@ Pair-to-pair variance is large. Single pairs range from −11.7% to +50.8%, and 
     python3 benchmarks/frontier/analyze.py OUT1 OUT2 --out benchmarks/frontier/results-0.5.1
 
 Raw transcripts are kept privately, outside the repository. Only sanitized counters and outcomes are committed.
+
+## Follow-up: debug fix check (commit 1b1a735)
+
+Diagnosis of the debug workload found two causes:
+
+1. **Claude reran pytest.** Claude piped the wrapped pytest output through `tail` in every debug treatment trial. That cut off the failure index, which was printed at the top, and it then reran pytest natively.
+2. **Balanced printed nearly every full trace.** It printed a complete trace for each of 29 exact-signature groups (30 failures).
+
+Commit `1b1a735` addresses both:
+
+- Traces now come first, with the summary, index and recall reference last.
+- When a group's trace has the same frames and source as an earlier group's, only its differing lines are printed.
+- On this run, the output went from 27,219 B to 21,730 B. The raw output is 29,264 B.
+
+A pinned build of that commit (sha256 `bafbdfc5…94d89fce`) was then run on the debug workload only. That was 2 hosts × 2 repetitions = 4 pairs, or 8 trials, with seeds 71001 and 72001. All 8 trials were valid and correct.
+
+| Host | Pairs | Total tokens | Excluding cache reads | Fewer total tokens | Tool calls |
+|---|---|---|---|---|---|
+| Claude | 2 | +16.4% | +35.5% | 0/2 | +7.7% |
+| Codex | 2 | +11.1% | −45.7% | 1/2 | +6.2% |
+
+Results are in `benchmarks/frontier/results-0.5.1-fix/`.
+
+What changed in agent behaviour:
+
+- **Claude no longer reruns pytest.** It reran natively in 0 of 2 fixed treatment trials, against 2 of 2 in the v0.5.1 study. It still pipes the output through `tail`, and now sees every failure identity in what remains.
+- **Claude cannot benefit from compression here.** In both arms Claude takes in only about 3–4 KB of pytest output per run, because it tails the output itself (`tail -30` to `-60`). The 29 KB raw output never enters its context, so a shorter wrapper view has nothing to save. Claude's token difference therefore comes from elsewhere: session variance, and the treatment agent reading more source files.
+- **Codex reads the whole output, so this is where compression applies.** Its view of the failing run dropped from 30.3 KB to 21.7 KB. Total tokens still rose in one of the two pairs, where the treatment agent read more source and test files than the baseline did.
+- **Uncached input on Codex is unreliable here.** The −46% figure mostly reflects provider cache hits varying between sessions. In the v0.5.1 study, the same counter moved +56% with near-identical outputs.
+
+Conclusion: the fixes work as intended (no rerun, smaller output with no evidence dropped), but no token saving is demonstrated on this workload. Two pairs per host cannot establish an effect in either direction. On these workloads, output compression can only matter for agents that read full command output, such as Codex here.

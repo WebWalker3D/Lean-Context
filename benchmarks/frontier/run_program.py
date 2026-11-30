@@ -35,6 +35,8 @@ TREATMENTS = {
     "0.5.0": {"pyz": Path.home() / ".local/share/leancontext-0.5.0/leancontext.pyz", "mcp": None},
     # v0.5.1: default wrapper-only integration, no MCP (repeat study, results-0.5.1/).
     "0.5.1": {"pyz": Path.home() / ".local/share/leancontext-0.5.1/leancontext.pyz", "mcp": False},
+    # v0.5.1 plus commit 1b1a735 (tail-safe reports, compact parametrized siblings).
+    "0.5.1+1b1a735": {"pyz": Path.home() / ".local/share/leancontext-0.5.1-1b1a735/leancontext.pyz", "mcp": False},
 }
 INSTALLED_PYZ = TREATMENTS["0.5.0"]["pyz"]
 HARNESS = [sys.executable, str(SOURCE_ROOT / "leancontext_launcher.py")]

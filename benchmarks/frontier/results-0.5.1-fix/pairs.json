@@ -1,0 +1,306 @@
+[
+  {
+    "agent_seconds": {
+      "baseline": 23.91596802510321,
+      "delta": 1.6,
+      "pct": 6.8,
+      "treatment": 25.5332692861557
+    },
+    "baseline_first": true,
+    "baseline_passed": true,
+    "cache_creation_input_tokens": {
+      "baseline": 19711,
+      "delta": 4994,
+      "pct": 25.3,
+      "treatment": 24705
+    },
+    "cached_input_tokens": {
+      "baseline": 165080,
+      "delta": 48243,
+      "pct": 29.2,
+      "treatment": 213323
+    },
+    "host": "claude",
+    "input_tokens": {
+      "baseline": 184805,
+      "delta": 53239,
+      "pct": 28.8,
+      "treatment": 238044
+    },
+    "non_cache_read_tokens": {
+      "baseline": 22032,
+      "delta": 5153,
+      "pct": 23.4,
+      "treatment": 27185
+    },
+    "output_tokens": {
+      "baseline": 2307,
+      "delta": 157,
+      "pct": 6.8,
+      "treatment": 2464
+    },
+    "reasoning_output_tokens": {
+      "baseline": 333,
+      "delta": -21,
+      "pct": -6.3,
+      "treatment": 312
+    },
+    "repetition": 1,
+    "tool_calls": {
+      "baseline": 6,
+      "delta": 1,
+      "pct": 16.7,
+      "treatment": 7
+    },
+    "total_tokens": {
+      "baseline": 187112,
+      "delta": 53396,
+      "pct": 28.5,
+      "treatment": 240508
+    },
+    "treatment_leancontext_calls": 1,
+    "treatment_passed": true,
+    "treatment_recall_calls": 0,
+    "uncached_input_tokens": {
+      "baseline": 14,
+      "delta": 2,
+      "pct": 14.3,
+      "treatment": 16
+    },
+    "wall_seconds": {
+      "baseline": 24.4896,
+      "delta": 1.9,
+      "pct": 7.7,
+      "treatment": 26.385
+    },
+    "workload": "debug"
+  },
+  {
+    "agent_seconds": {
+      "baseline": 24.240195945370942,
+      "delta": 0.9,
+      "pct": 3.8,
+      "treatment": 25.16471135802567
+    },
+    "baseline_first": false,
+    "baseline_passed": true,
+    "cache_creation_input_tokens": {
+      "baseline": 16954,
+      "delta": 9279,
+      "pct": 54.7,
+      "treatment": 26233
+    },
+    "cached_input_tokens": {
+      "baseline": 189978,
+      "delta": 2002,
+      "pct": 1.1,
+      "treatment": 191980
+    },
+    "host": "claude",
+    "input_tokens": {
+      "baseline": 206948,
+      "delta": 11279,
+      "pct": 5.5,
+      "treatment": 218227
+    },
+    "non_cache_read_tokens": {
+      "baseline": 19258,
+      "delta": 9504,
+      "pct": 49.4,
+      "treatment": 28762
+    },
+    "output_tokens": {
+      "baseline": 2288,
+      "delta": 227,
+      "pct": 9.9,
+      "treatment": 2515
+    },
+    "reasoning_output_tokens": {
+      "baseline": 160,
+      "delta": 307,
+      "pct": 191.9,
+      "treatment": 467
+    },
+    "repetition": 2,
+    "tool_calls": {
+      "baseline": 7,
+      "delta": 0,
+      "pct": 0.0,
+      "treatment": 7
+    },
+    "total_tokens": {
+      "baseline": 209236,
+      "delta": 11506,
+      "pct": 5.5,
+      "treatment": 220742
+    },
+    "treatment_leancontext_calls": 1,
+    "treatment_passed": true,
+    "treatment_recall_calls": 0,
+    "uncached_input_tokens": {
+      "baseline": 16,
+      "delta": -2,
+      "pct": -12.5,
+      "treatment": 14
+    },
+    "wall_seconds": {
+      "baseline": 24.7862,
+      "delta": 1.0,
+      "pct": 4.1,
+      "treatment": 25.8119
+    },
+    "workload": "debug"
+  },
+  {
+    "agent_seconds": {
+      "baseline": 29.14433859521523,
+      "delta": 2.0,
+      "pct": 6.7,
+      "treatment": 31.106734951026738
+    },
+    "baseline_first": false,
+    "baseline_passed": true,
+    "cache_creation_input_tokens": {
+      "baseline": 0,
+      "delta": 0,
+      "pct": null,
+      "treatment": 0
+    },
+    "cached_input_tokens": {
+      "baseline": 98432,
+      "delta": 54144,
+      "pct": 55.0,
+      "treatment": 152576
+    },
+    "host": "codex",
+    "input_tokens": {
+      "baseline": 141606,
+      "delta": 35412,
+      "pct": 25.0,
+      "treatment": 177018
+    },
+    "non_cache_read_tokens": {
+      "baseline": 43947,
+      "delta": -18564,
+      "pct": -42.2,
+      "treatment": 25383
+    },
+    "output_tokens": {
+      "baseline": 773,
+      "delta": 168,
+      "pct": 21.7,
+      "treatment": 941
+    },
+    "reasoning_output_tokens": {
+      "baseline": 0,
+      "delta": 64,
+      "pct": null,
+      "treatment": 64
+    },
+    "repetition": 1,
+    "tool_calls": {
+      "baseline": 8,
+      "delta": 0,
+      "pct": 0.0,
+      "treatment": 8
+    },
+    "total_tokens": {
+      "baseline": 142379,
+      "delta": 35580,
+      "pct": 25.0,
+      "treatment": 177959
+    },
+    "treatment_leancontext_calls": 2,
+    "treatment_passed": true,
+    "treatment_recall_calls": 0,
+    "uncached_input_tokens": {
+      "baseline": 43174,
+      "delta": -18732,
+      "pct": -43.4,
+      "treatment": 24442
+    },
+    "wall_seconds": {
+      "baseline": 29.6834,
+      "delta": 2.1,
+      "pct": 7.2,
+      "treatment": 31.8086
+    },
+    "workload": "debug"
+  },
+  {
+    "agent_seconds": {
+      "baseline": 26.19982443097979,
+      "delta": -0.1,
+      "pct": -0.2,
+      "treatment": 26.139876146335155
+    },
+    "baseline_first": false,
+    "baseline_passed": true,
+    "cache_creation_input_tokens": {
+      "baseline": 0,
+      "delta": 0,
+      "pct": null,
+      "treatment": 0
+    },
+    "cached_input_tokens": {
+      "baseline": 100736,
+      "delta": 15360,
+      "pct": 15.2,
+      "treatment": 116096
+    },
+    "host": "codex",
+    "input_tokens": {
+      "baseline": 139627,
+      "delta": -4297,
+      "pct": -3.1,
+      "treatment": 135330
+    },
+    "non_cache_read_tokens": {
+      "baseline": 39680,
+      "delta": -19651,
+      "pct": -49.5,
+      "treatment": 20029
+    },
+    "output_tokens": {
+      "baseline": 789,
+      "delta": 6,
+      "pct": 0.8,
+      "treatment": 795
+    },
+    "reasoning_output_tokens": {
+      "baseline": 0,
+      "delta": 0,
+      "pct": null,
+      "treatment": 0
+    },
+    "repetition": 2,
+    "tool_calls": {
+      "baseline": 8,
+      "delta": 1,
+      "pct": 12.5,
+      "treatment": 9
+    },
+    "total_tokens": {
+      "baseline": 140416,
+      "delta": -4291,
+      "pct": -3.1,
+      "treatment": 136125
+    },
+    "treatment_leancontext_calls": 1,
+    "treatment_passed": true,
+    "treatment_recall_calls": 0,
+    "uncached_input_tokens": {
+      "baseline": 38891,
+      "delta": -19657,
+      "pct": -50.5,
+      "treatment": 19234
+    },
+    "wall_seconds": {
+      "baseline": 26.7591,
+      "delta": 0.0,
+      "pct": 0.1,
+      "treatment": 26.7949
+    },
+    "workload": "debug"
+  }
+]
