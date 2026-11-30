@@ -7,7 +7,7 @@ and Claude Code. It captures verbose command output once, compresses diagnostics
 without losing recoverability, avoids repeatedly sending unchanged evidence, and
 retrieves relevant source instead of entire files or repositories.
 
-**v0.5.1 development** responds to the real v0.5.0 frontier benchmarks: native
+**v0.5.1** responds to the real v0.5.0 frontier benchmarks: native
 source tools first, wrapper-only integration by default, optional MCP, workspace
 cache, and evidence-first balanced diagnostics. The previous benchmark results
 remain below; the revised integration has not yet been re-benchmarked on models.
@@ -28,7 +28,7 @@ whole-session provider-token savings have not been independently established.
 
 ## Install
 
-Download the [latest published GitHub release](https://github.com/WebWalker3D/Lean-Context/releases/latest). The v0.5.1 development changes are available from source or qualified CI artifacts; the published v0.5.0 package still has its older integration defaults.
+Download the [latest published GitHub release](https://github.com/WebWalker3D/Lean-Context/releases/latest). For the low-overhead integration described here, use [v0.5.1](https://github.com/WebWalker3D/Lean-Context/releases/tag/v0.5.1) or the corresponding source checkout.
 Choose the self-contained `leancontext.pyz`, the wheel, or the source bundle.
 Compare downloaded files with `SHA256SUMS-release.txt`; the bundle also includes
 a manifest of its contents.
@@ -44,12 +44,12 @@ python3 /absolute/path/leancontext.pyz setup --root /absolute/path/to/project --
 **Wheel (in your chosen virtual environment):**
 
 ```bash
-python3 -m pip install --no-deps leancontext-0.5.0-py3-none-any.whl
+python3 -m pip install --no-deps leancontext-0.5.1-py3-none-any.whl
 leancontext --version
 leancontext setup --root /absolute/path/to/project --agent both --profile balanced
 ```
 
-**pipx (isolated CLI):** after verifying the release wheel, run `pipx install /path/to/leancontext-0.5.0-py3-none-any.whl`. The manual PyPI publication workflow requires maintainer configuration; do not assume the package name on PyPI is this project.
+**pipx (isolated CLI):** after verifying the release wheel, run `pipx install /path/to/leancontext-0.5.1-py3-none-any.whl`. The manual PyPI publication workflow requires maintainer configuration; do not assume the package name on PyPI is this project.
 
 **Source checkout:** clone the repository, then run `python -m leancontext`
 from its root, or install it with `python -m pip install .` in a virtual
@@ -177,7 +177,7 @@ novel. Its implementation emphasizes a small offline distribution, recoverable
 evidence, cautious host integration, and measurements with clear denominators.
 See [research and comparisons](docs/RESEARCH.md).
 
-## Frontier CLI benchmark results (v0.5.1 qualification, under review)
+## Frontier CLI benchmark results (measured v0.5.0)
 
 Real authenticated Claude Code 2.1.332 (`claude-opus-5-5`, medium effort) and
 Codex CLI 0.172.0 (`gpt-6.2-sol`, medium) sessions; LeanContext 0.5.0 balanced
@@ -200,7 +200,7 @@ doubling round trips. Correctness was unchanged. Full methodology, per-pair
 data, counterexamples and product findings:
 [docs/FRONTIER_BENCHMARKS.md](docs/FRONTIER_BENCHMARKS.md).
 
-The development integration fixes are described in [LOW_OVERHEAD.md](docs/LOW_OVERHEAD.md). The table above is historical v0.5.0 evidence, not a measurement of the revised implementation.
+The v0.5.1 integration fixes are described in [LOW_OVERHEAD.md](docs/LOW_OVERHEAD.md). The table above is historical v0.5.0 evidence, not a measurement of the revised implementation.
 
 ## Results: what is measured
 

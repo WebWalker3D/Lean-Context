@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "leancontext"
-version = "0.5.1.dev0"
+version = "0.5.1"
 description = "Deterministic local context optimization and evidence recovery for coding agents"
 requires-python = ">=3.11"
 license = "CPAL-1.0"

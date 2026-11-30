@@ -1,6 +1,6 @@
 # v0.5.1 frontier-model CLI benchmarks
 
-Status: **results for review — v0.5.1 is not published.**
+Status: **historical v0.5.0 measurements, published with v0.5.1.** The corrected v0.5.1 integration has not yet been measured in authenticated CLI trials.
 
 This report measures whether LeanContext v0.5.0 (balanced profile) reduces the
 provider tokens that real, authenticated Claude Code and Codex CLI sessions
@@ -305,7 +305,7 @@ files, credentials, environment values or absolute paths.
 
 ## Follow-up integration changes (not part of the measured trials)
 
-The v0.5.1 development branch subsequently switched to minimal wrapper-only
+The v0.5.1 release subsequently switched to minimal wrapper-only
 installation, optional MCP, Git-excluded project-local state, clamped MCP
 budgets and evidence-first balanced rendering. See [LOW_OVERHEAD.md](LOW_OVERHEAD.md).
 These changes address the observed mechanisms of overhead but have not been

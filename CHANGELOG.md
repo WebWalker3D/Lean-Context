@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 (unreleased — benchmark results under review)
+## 0.5.1 — 2026-11-30
 
 - Run the first real frontier-model CLI benchmark (Claude Code 2.1.332, Codex CLI 0.172.0; 24 trials, 20 valid). Result: no demonstrated token reduction on Claude (total −14.7%, excluding cache reads +9.1%) and a consistent increase on Codex (+39.7% total, 6/6 pairs); correctness unchanged. See docs/FRONTIER_BENCHMARKS.md.
 - Benchmark: activate the requested profile with a pinned treatment launcher; arm-neutral worktree/cache paths; drop launching host-session variables; identical `env` controls; verification outside the agent worktree; `{worktree}`, `{mcp_config}`, `{cache_home}` and `{treatment_args}` placeholders and treatment-only `treatment_argv`; tool-call and LeanContext adoption counts; patches include new files; ledgers captured from the default cache too.

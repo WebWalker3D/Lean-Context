@@ -8,8 +8,7 @@ usage yet.
 
 ## Migrate an existing project
 
-Use the newly built development package or zipapp, not the existing 0.5.0
-binary. Stop active agents before changing their managed settings.
+Use the v0.5.1 package or zipapp, not the existing 0.5.0 binary. Stop active agents before changing their managed settings.
 
     leancontext upgrade --root . --agent both --profile balanced --no-mcp --no-hooks --dry-run
     leancontext upgrade --root . --agent both --profile balanced --no-mcp --no-hooks

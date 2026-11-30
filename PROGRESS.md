@@ -1,5 +1,9 @@
 # LeanContext progress
 
+## 0.5.1
+
+Published the first real frontier CLI benchmark evidence for v0.5.0, including negative results, and corrected integration overhead with wrapper-only defaults, optional MCP, workspace cache and evidence-first balanced diagnostics. See [benchmark report](docs/FRONTIER_BENCHMARKS.md), [migration guide](docs/LOW_OVERHEAD.md), and [release notes](docs/RELEASE_0.5.1.md). No new authenticated measurements of the corrections are claimed.
+
 ## 0.5.0
 
 Unified project optimization, automatic baseline history, managed sessions, dashboard, local adoption checks and explicit storage lifecycle. Authenticated frontier-model CLI benchmarking is reserved for v0.5.1. See [operating guide](docs/UNIFIED_OPTIMIZATION.md) and [release notes](docs/RELEASE_0.5.0.md).

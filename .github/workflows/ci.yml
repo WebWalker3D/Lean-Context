@@ -71,9 +71,9 @@ jobs:
             dist/SHA256SUMS-release.txt
           if-no-files-found: error
 
-  publish-v0-5-0:
+  publish-v0-5-1:
     # Explicit one-release promotion; never publish from a development or PR build.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.5.0')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.5.1')
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -87,21 +87,21 @@ jobs:
         with:
           name: leancontext-distributions-${{ github.sha }}
           path: dist
-      - name: Publish verified v0.5.0 assets
+      - name: Publish verified v0.5.1 assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          grep -Fxq 'version = "0.5.0"' pyproject.toml
+          grep -Fxq 'version = "0.5.1"' pyproject.toml
           (cd dist && sha256sum --check SHA256SUMS-release.txt)
-          gh release create v0.5.0 \
-            dist/LeanContext-0.5.0.zip \
-            dist/leancontext-0.5.0-py3-none-any.whl \
-            dist/leancontext-0.5.0.tar.gz \
+          gh release create v0.5.1 \
+            dist/LeanContext-0.5.1.zip \
+            dist/leancontext-0.5.1-py3-none-any.whl \
+            dist/leancontext-0.5.1.tar.gz \
             dist/leancontext.pyz \
             dist/SHA256SUMS-release.txt \
             --target "$GITHUB_SHA" \
-            --title "LeanContext v0.5.0" \
-            --notes-file docs/RELEASE_0.5.0.md \
+            --title "LeanContext v0.5.1" \
+            --notes-file docs/RELEASE_0.5.1.md \
             --latest
