@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Repeat frontier CLI benchmark of v0.5.1 wrapper-only integration (24/24 valid trials): no demonstrated saving (Claude +16.0% total tokens, Codex +6.6%); correctness unchanged. See docs/FRONTIER_BENCHMARKS_0.5.1.md.
+- Diagnostic reports now print traces first and the summary, failure index and recall reference last, as pytest does. Agents that pipe output through `tail` (Claude did in every debug trial, then reran pytest natively) keep every failure identity.
+- Pytest group representatives sharing frames and marked source with an earlier group show only their differing lines (values, parameters, assertion details); every trace line remains in the output. On the benchmark debug run: 27,219 B → 21,730 B (raw 29,264 B).
+
 ## 0.5.1 — 2026-11-30
 
 - Run the first real frontier-model CLI benchmark (Claude Code 2.1.332, Codex CLI 0.172.0; 24 trials, 20 valid). Result: no demonstrated token reduction on Claude (total −14.7%, excluding cache reads +9.1%) and a consistent increase on Codex (+39.7% total, 6/6 pairs); correctness unchanged. See docs/FRONTIER_BENCHMARKS.md.

@@ -112,6 +112,19 @@ def semantic_result(text: str, *, max_chars: int, **fields) -> dict:
             'target_chars': max_chars, 'emitted_chars': len(text), **fields}
 
 
+_LOCATION = re.compile(r'^\S[^\n]*?\.pyw?:\d+: ')
+
+
+def _trace_shape(strategy: str, item: Diagnostic):
+    """Frames plus marked source lines of a pytest trace, ignoring values."""
+    if strategy != 'pytest-failures' or not item.signature or not item.traceback:
+        return None
+    lines = item.traceback.splitlines()
+    frames = tuple(line for line in lines if _LOCATION.match(line))
+    source = tuple(line for line in lines if line.startswith('>'))
+    return (item.status, item.phase, frames, source) if frames and source else None
+
+
 def render_report(report: DiagnosticReport, *, ref: str, max_chars: int = 6000,
                   raw_ref: str | None = None, progressive: bool = False) -> dict:
     validate_target(max_chars)
@@ -137,11 +150,24 @@ def render_report(report: DiagnosticReport, *, ref: str, max_chars: int = 6000,
                          (f' ({item.phase})' if item.phase not in ('call', 'compile', 'unknown') else '') + '\n')
             index.append({'id': item.id, 'group': group, 'label': item.label,
                           'status': item.status, 'phase': item.phase})
-        insertion = len(parts)
+        # Traces precede the summary and index, as in pytest's own layout, so
+        # an agent piping the result through `tail` still sees every identity.
+        insertion = 1
+        shapes = {}
         for group, members in groups:
             representative = members[0]
             block = [f'\n{group}: {len(members)} record(s); representative {representative.id}\n']
-            if representative.traceback:
+            shape = _trace_shape(report.strategy, representative)
+            first = shapes.setdefault(shape, (group, representative)) if shape else None
+            if first and first[0] != group:
+                # Same frames and marked source as an earlier group; only the
+                # values differ. Show every line that group did not already show.
+                seen = set(first[1].traceback.splitlines())
+                block[0] = (f'\n{group}: {len(members)} record(s); representative {representative.id}; '
+                            f'same frames and source as {first[0]}, differing lines only\n')
+                block.extend(line + '\n' for line in representative.traceback.splitlines()
+                             if line.strip() and line not in seen)
+            elif representative.traceback:
                 block.append(representative.traceback)
                 if not representative.traceback.endswith('\n'):
                     block.append('\n')

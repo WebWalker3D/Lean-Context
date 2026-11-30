@@ -66,10 +66,14 @@ class SemanticFixtureTests(unittest.TestCase):
         from leancontext.pytest_parser import parse_pytest
         report = parse_pytest(raw)
         self.assertEqual(len({d.signature for d in report.diagnostics}), 25)
+        # Siblings sharing frames and marked source are shown once in full;
+        # the others keep every line the first did not show (values differ).
+        self.assertIn(report.diagnostics[0].traceback, view.text)
+        shown = set(view.text.splitlines())
         for diagnostic in report.diagnostics:
-            self.assertIn(diagnostic.traceback, view.text)
+            self.assertEqual([line for line in diagnostic.traceback.splitlines() if line not in shown], [])
         for nodeid in expected_ids('distinct'):
-            self.assertIn(fixture_traceback(raw, nodeid), view.text)
+            self.assertEqual([line for line in fixture_traceback(raw, nodeid).splitlines() if line not in shown], [])
 
     def test_batch_recall_returns_whole_selected_failure_details(self):
         from leancontext.pytest_parser import parse_pytest

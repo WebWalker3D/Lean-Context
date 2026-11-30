@@ -45,7 +45,11 @@ MCP accepts integer max_chars requests and clamps to 512–12000 with a visible
 notice; source and line recall preserve continuations. Mandatory semantic
 evidence may exceed its target. Balanced keeps a complete representative of
 each distinct recognized diagnostic group instead of making the agent fetch
-the representative later. Explicit progressive or aggressive operation may
+the representative later. A pytest group whose frames and marked source
+match an earlier group shows only the lines that differ (parameter values,
+assertion details), so every trace line is still present. Traces come first
+and the summary, failure index and recall reference last, so piping the
+result through `tail` keeps every failure identity. Explicit progressive or aggressive operation may
 defer whole blocks. For small auto-detected diagnostics where the exact
 original presentation is shorter, balanced returns that presentation with
 the diagnostic snapshot reference. Balanced also passes through unchanged
