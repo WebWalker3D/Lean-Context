@@ -7,10 +7,11 @@ and Claude Code. It captures verbose command output once, compresses diagnostics
 without losing recoverability, avoids repeatedly sending unchanged evidence, and
 retrieves relevant source instead of entire files or repositories.
 
-**v0.5.0** connects the optimization engines introduced in v0.4.0: project profiles,
-automatic comparable pytest baselines, explicit managed sessions, local dashboard,
-and coordinated evidence storage. Frontier-model CLI benchmarks are reserved for
-v0.5.1. The v0.4.0 history includes contributor
+**v0.5.1 development** responds to the real v0.5.0 frontier benchmarks: native
+source tools first, wrapper-only integration by default, optional MCP, workspace
+cache, and evidence-first balanced diagnostics. The previous benchmark results
+remain below; the revised integration has not yet been re-benchmarked on models.
+The v0.4.0 history includes contributor
 [PR #2](https://github.com/WebWalker3D/Lean-Context/pull/2).
 
 - Zero model requests and zero third-party Python runtime dependencies by default.
@@ -27,7 +28,7 @@ whole-session provider-token savings have not been independently established.
 
 ## Install
 
-Download the [latest published GitHub release](https://github.com/WebWalker3D/Lean-Context/releases/latest). For v0.5.0 before publication, use the source checkout or verified development CI artifacts.
+Download the [latest published GitHub release](https://github.com/WebWalker3D/Lean-Context/releases/latest). The v0.5.1 development changes are available from source or qualified CI artifacts; the published v0.5.0 package still has its older integration defaults.
 Choose the self-contained `leancontext.pyz`, the wheel, or the source bundle.
 Compare downloaded files with `SHA256SUMS-release.txt`; the bundle also includes
 a manifest of its contents.
@@ -61,11 +62,24 @@ the proposed changes first. The installer preserves unrelated settings and
 creates private backups. Restart the agent inside the project and review its
 MCP/trust prompts.
 
-The setup adds a project-scoped MCP entry and managed instructions:
-`.codex/config.toml` plus `AGENTS.md` for Codex; `.mcp.json` plus `CLAUDE.md`
-for Claude. Adoption is instruction-driven, not universal interception.
-The optional Claude hook is a separate opt-in. The registered launcher must
-remain at its original path; use `upgrade` when switching installations.
+The v0.5.1 setup defaults to a short managed instruction block in `AGENTS.md`
+and/or `CLAUDE.md`, with a Git-excluded project-local cache at
+`.leancontext/state/`. Native source tools and short commands remain preferred.
+Only use the wrapper for likely verbose tests, builds and logs. MCP is opt-in
+(`--mcp`); the Claude hook is independently opt-in (`--hooks`).
+Use the new launcher when migrating an existing installation:
+
+```bash
+leancontext upgrade --root . --agent both --profile balanced --no-mcp --no-hooks --dry-run
+leancontext upgrade --root . --agent both --profile balanced --no-mcp --no-hooks
+```
+
+Review the dry run first. Only recognized managed entries are removed;
+custom servers require manual review. Older global evidence is retained;
+the upgrade reports its path for explicit `--state-dir` recovery. Explicit
+`LEANCONTEXT_CACHE_HOME` or `--state-dir` overrides remain available.
+Restart the host after applying. Adoption is instruction-driven, not
+interception, and no global trust or permission setting is changed.
 
 The examples below use the zipapp or the installed `leancontext` command.
 See [integration details](docs/INTEGRATIONS.md) for compatibility and removal.
@@ -86,7 +100,7 @@ leancontext doctor --full
 | Profile | Behavior |
 | --- | --- |
 | conservative (default) | Preserves v0.4.0 defaults; optimization flags remain explicit |
-| balanced | Adaptive views, small successful output passthrough, indexed symbol inspection and automatic qualified pytest baseline comparisons |
+| balanced | Evidence-first diagnostics, adaptive success views, unchanged small-output passthrough, indexed symbol inspection when explicitly requested and automatic qualified pytest baseline comparisons |
 | aggressive | Balanced behavior plus a 1,000-token soft target for eligible views |
 
 Profiles are stored in `.leancontext/config.json`. Use `leancontext profile`
@@ -185,6 +199,8 @@ and tokens excluding cache reads rose. Codex routed ordinary reads through MCP
 doubling round trips. Correctness was unchanged. Full methodology, per-pair
 data, counterexamples and product findings:
 [docs/FRONTIER_BENCHMARKS.md](docs/FRONTIER_BENCHMARKS.md).
+
+The development integration fixes are described in [LOW_OVERHEAD.md](docs/LOW_OVERHEAD.md). The table above is historical v0.5.0 evidence, not a measurement of the revised implementation.
 
 ## Results: what is measured
 
@@ -538,8 +554,11 @@ See [release results](docs/RESULTS.md) for measurements and scope.
 
 ## Storage, cleanup and removal
 
-Artifacts live in a private per-project directory under
-`$XDG_CACHE_HOME/leancontext` (normally `~/.cache/leancontext`). Directories use
+Installed v0.5.1 projects default to `.leancontext/state/` with an anchored
+Git ignore rule. Unconfigured and explicitly global-cache projects use the
+private per-project directory under `$XDG_CACHE_HOME/leancontext` (normally
+`~/.cache/leancontext`). `--state-dir` and `LEANCONTEXT_CACHE_HOME` override
+the location. Old global caches are retained. Directories use
 0700 and files 0600 on POSIX. Source/output stays on the local machine unless you
 explicitly invoke the configured worker. Retained output can contain sensitive
 data produced by your commands. No automatic expiration occurs while a

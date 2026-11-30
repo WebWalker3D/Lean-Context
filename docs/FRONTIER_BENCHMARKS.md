@@ -263,7 +263,7 @@ with `recall_many` (26 KB in one trial), largely cancelling the saving.
    patches including new files, and ledger capture from both the trial cache
    and the default cache location.
 
-## Product findings (not fixed here; not benchmark-specific)
+## Product findings in measured v0.5.0 (not fixed during the trials)
 
 * **Codex sandbox and the CLI cache:** under Codex's default `workspace-write`
   sandbox, `leancontext run` cannot write its default cache in `~/.cache` and
@@ -302,3 +302,12 @@ operator's local run directories outside the repository. The committed results
 contain only counters, outcomes, verifier check names and fixture test IDs, and
 ledger aggregates: no transcripts, prompts other than the committed workload
 files, credentials, environment values or absolute paths.
+
+## Follow-up integration changes (not part of the measured trials)
+
+The v0.5.1 development branch subsequently switched to minimal wrapper-only
+installation, optional MCP, Git-excluded project-local state, clamped MCP
+budgets and evidence-first balanced rendering. See [LOW_OVERHEAD.md](LOW_OVERHEAD.md).
+These changes address the observed mechanisms of overhead but have not been
+measured with authenticated frontier sessions. The tables, counters and
+conclusions above describe the original v0.5.0 treatment only.

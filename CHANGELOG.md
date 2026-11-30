@@ -6,7 +6,11 @@
 - Benchmark: activate the requested profile with a pinned treatment launcher; arm-neutral worktree/cache paths; drop launching host-session variables; identical `env` controls; verification outside the agent worktree; `{worktree}`, `{mcp_config}`, `{cache_home}` and `{treatment_args}` placeholders and treatment-only `treatment_argv`; tool-call and LeanContext adoption counts; patches include new files; ledgers captured from the default cache too.
 - Audit: use Claude stream-json `result` totals instead of partial per-block message snapshots (previously undercounted Claude output severalfold) and report its thinking tokens; read codex-cli 0.17x top-level `cache_write_input_tokens`.
 - Add the `stockroom` benchmark fixture, three workloads with hidden acceptance tests, reference solutions, model-free verifier qualification, a program runner, and a sanitized results analyzer with a history-leak scan.
-- Known issues found (not fixed): `leancontext run` cannot write its default cache under Codex's workspace-write sandbox; Codex ignores the project MCP config until the project is trusted globally; Codex requests `max_chars` above the MCP maximum and retries.
+- Respond to benchmark findings: short wrapper-only integration by default; native reads/searches preferred; MCP opt-in, with no trust or permission changes. Upgrade removes only recognized managed entries.
+- Use Git-excluded project-local state by default for installed projects; retain old global evidence and explicit cache overrides.
+- Clamp oversized MCP requests with a visible limit and continuation rather than reject/retry.
+- Balanced diagnostics retain complete distinct representatives by default, with selective group-first recall; small unchanged successes avoid extra framing.
+- Reproduce historical trials with the pinned release's own installer; fix Windows path fixture. Local regressions qualify the changes, not new provider-token savings.
 
 ## 0.5.0
 

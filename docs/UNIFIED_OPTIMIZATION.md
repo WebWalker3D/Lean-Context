@@ -7,7 +7,7 @@
     leancontext profile aggressive --root /path/to/project --dry-run
 
 A managed configuration file at .leancontext/config.json accepts only a
-version, profile and numeric storage settings. There are no executable
+version, profile, cache_location and numeric storage settings. There are no executable
 commands, permission changes or model selections in this file. Review setup's
 dry run before applying. Existing profiles are preserved by upgrade unless
 explicitly changed. Uninstall removes managed host integration but retains
@@ -16,7 +16,9 @@ optimization behavior.
 
 Conservative is the backward-compatible default. Balanced turns on adaptive
 views, small-success passthrough, indexed symbol inspection and automatic
-comparable pytest baselines. Aggressive adds a 1000-token soft target for
+comparable pytest baselines. Balanced keeps complete distinct diagnostic
+representatives by default; explicit progressive mode can defer them.
+Aggressive adds a 1000-token soft target for
 eligible views. Exact source reads and recovery still prioritize requested
 evidence. Explicit per-invocation profile or Boolean overrides win.
 MCP accepts profile, adaptive and indexed options. Existing model settings

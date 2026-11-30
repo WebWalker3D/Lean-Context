@@ -34,7 +34,23 @@ def _managed_marker(root, name):
     path = _checked_path(root, name)
     if not path.exists():
         return False
-    return _without_instructions(path.read_bytes().decode("utf-8")) != path.read_bytes().decode("utf-8")
+    text = path.read_bytes().decode("utf-8")
+    return _without_instructions(text) != text
+
+
+def _check_cache_untracked(root):
+    # An ignore rule cannot protect already-tracked private artifacts.
+    import shutil
+    import subprocess
+    if not shutil.which('git'):
+        return
+    try:
+        check=subprocess.run(['git','-C',str(root),'ls-files','-z','--','.leancontext/state'],
+                             capture_output=True,timeout=5)
+    except (OSError,subprocess.TimeoutExpired) as exc:
+        raise ValueError('Cannot verify workspace cache tracking; choose --cache-location global') from exc
+    if check.returncode==0 and check.stdout:
+        raise ValueError('Private workspace cache is already tracked; untrack it or use --cache-location global')
 
 
 def _ignore_cache(text, _):
@@ -283,6 +299,7 @@ def setup_project(root: Path, agent: str, launcher: list[str], *,
     previous = load_config(root)
     if cache_location == 'project':
         workspace_cache(root, require_ignore=False)
+        _check_cache_untracked(root)
     report = _edit_project(root, agent, dry_run, lambda plan: _install_edits(
         plan, root, agent, launcher, server_args, block, hooks, profile, mcp, cache_location))
     report["integration"] = "mcp-opt-in" if mcp else "wrapper-only"

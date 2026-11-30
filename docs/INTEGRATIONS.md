@@ -1,8 +1,9 @@
 # Codex and Claude Code integration
 
 LeanContext keeps large outputs locally and gives an agent adaptive, recoverable
-evidence. Installation adds a read-only MCP server and a short project instruction
-block. A Claude Code Bash output hook is optional. Nothing changes the selected
+evidence. Since v0.5.1, installation defaults to a short wrapper-only project
+instruction block and an ignored workspace cache. MCP and the Claude Code Bash
+output hook are separately optional. Nothing changes the selected
 model, reasoning level, permission rules, or global host configuration.
 
 ## Install into a project
@@ -30,13 +31,17 @@ The following files are the complete project scope:
 
 | Host | File | Installed content |
 | --- | --- | --- |
-| Codex | `.codex/config.toml` | `[mcp_servers.leancontext]` with the launcher and `serve --root PROJECT` |
+| Codex, only with `--mcp` | `.codex/config.toml` | `[mcp_servers.leancontext]` with the launcher and `serve --root PROJECT` |
 | Codex | `AGENTS.md` | One managed LeanContext instruction block |
-| Claude Code | `.mcp.json` | `mcpServers.leancontext` stdio server |
+| Claude Code, only with `--mcp` | `.mcp.json` | `mcpServers.leancontext` stdio server |
 | Claude Code | `CLAUDE.md` | One managed LeanContext instruction block |
+| Both | `.leancontext/config.json`, `.leancontext/.gitignore` | Local policy and private-state exclusion |
 | Claude Code, only with `--hooks` | `.claude/settings.local.json` | A synchronous `PostToolUse` Bash output hook |
 
-Existing server definitions and unrelated settings remain in place. Existing
+Use `--mcp` only if the optional archive/symbol tool is useful. Default setup
+or upgrade removes a simple, recognized, managed LeanContext server, not
+unrelated servers. Custom/unowned entries are refused for manual review. In
+explicit MCP mode, existing
 LeanContext stdio entries keep unrelated options such as environment variables,
 timeouts, and disabled state. A different HTTP server already named
 `leancontext` is a conflict; rename it before installing.
@@ -57,9 +62,9 @@ instead of being reformatted or overwritten.
 
 ## Start and check the host
 
-Restart the coding agent in the configured project and review any project trust
-or MCP approval prompts. In Codex or Claude Code, use `/mcp` to inspect the
-connection. Configuration installation alone does not prove the host connected.
+Restart the coding agent. Wrapper-only integration needs no MCP connection.
+Only when opting into MCP, review the host's trust/approval prompts and use
+`/mcp` to inspect the connection. Configuration does not prove the host connected.
 
 Codex supports project MCP definitions in `.codex/config.toml` for trusted
 projects. A stdio definition uses `command` and an `args` array. See the
@@ -109,8 +114,9 @@ budgets remain hard. See [semantic diagnostics](SEMANTIC_DIAGNOSTICS.md) for
 grouping, completeness, and strategy rules. Rerun setup using the new launcher
 to refresh managed project instructions when upgrading.
 
-Repository access remains source-exact. Start with a narrow query or range and
-expand only as needed:
+Prefer the host's native reads and searches. Use LeanContext's optional exact
+source retrieval only for a meaningful batched query or evidence reuse. Start
+with a narrow query or range and expand only as needed:
 
 ```bash
 python3 /absolute/path/leancontext.pyz context --root /absolute/path/project search render_page
@@ -194,13 +200,13 @@ No host authentication or paid-model request is performed by installation.
 
 ## Disable or remove the integration
 
-To disable the optional hook, remove only the `PostToolUse` hook whose
-`statusMessage` is `LeanContext output budget`. Running setup without `--hooks`
-does not remove a previously installed hook.
+To disable the optional hook, use `upgrade --agent claude --no-hooks`.
+Omitting the flag refreshes a previously enabled managed hook without
+creating a new one. Unrelated hooks are preserved.
 
-To remove the MCP integration, remove the `leancontext` entry from the relevant
-project config, then remove the block between `<!-- leancontext:begin -->` and
-`<!-- leancontext:end -->` in `AGENTS.md` or `CLAUDE.md`. Preserve other entries.
+To switch to wrapper-only integration, use `upgrade --agent both --no-mcp`.
+To remove managed instructions as well, use `uninstall --agent both`. Preserve
+custom entries and follow any manual-review notice.
 Backups can restore the complete pre-install file, but compare later edits before
 restoring an old copy over the current file.
 
@@ -220,9 +226,9 @@ From current source or a newly built package, use:
   launcher and run an isolated local capture/recall and MCP handshake/read.
   It never executes arbitrary commands from project configuration and cannot
   prove a live agent approved or actually uses the integration.
-- `upgrade --root PROJECT --agent both --hooks --dry-run` to review a launcher
-  and managed-instruction refresh. Drop dry-run to apply; omit --hooks to leave
-  the existing hook untouched.
+- `upgrade --root PROJECT --agent both --no-mcp --no-hooks --dry-run` to review
+  the minimal integration migration. Drop dry-run to apply. Explicit `--mcp`
+  preserves/installs the optional server. Old global artifacts are retained.
 - `uninstall --root PROJECT --agent both --dry-run` to review removal of the
   managed instructions, simple owned MCP entries and labeled Claude hook.
   Unrecognized/custom entries are refused for manual removal rather than

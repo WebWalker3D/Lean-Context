@@ -316,8 +316,14 @@ def _trial(config, launcher, output, pair, arm):
             trial['profile'] = effective(checkout)['profile']
             if config['agent']=='claude' and (checkout/'.mcp.json').is_file():
                 mcp_config = checkout/'.mcp.json'
-            trial['mcp_enabled'] = ((checkout/'.mcp.json').is_file() if config['agent']=='claude'
-                                    else (checkout/'.codex/config.toml').is_file())
+            import tomllib
+            if config['agent']=='claude':
+                target=checkout/'.mcp.json'
+                servers=json.loads(target.read_text(encoding='utf-8')).get('mcpServers',{}) if target.is_file() else {}
+            else:
+                target=checkout/'.codex/config.toml'
+                servers=tomllib.loads(target.read_text(encoding='utf-8')).get('mcp_servers',{}) if target.is_file() else {}
+            trial['mcp_enabled']='leancontext' in servers
         if mcp_config.parent == private:
             _atomic(mcp_config,b'{"mcpServers": {}}\n')
         # Harness capture is separate from the application's local ledger.

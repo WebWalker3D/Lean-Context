@@ -97,8 +97,9 @@ inspect_symbol (symbol, indexed, glob, after, page_files, limit) and index.
     leancontext context --adaptive --token-budget 600 inspect-symbol NAME
     leancontext run --token-budget 1000 --encoding o200k_base -- npm test
 
-Adaptive mode reduces successful/generic and discovery targets; semantic
-reports may defer whole representative blocks, not recognized failure IDs.
+Adaptive mode reduces successful/generic and discovery targets; aggressive or
+explicit progressive mode may defer whole representative blocks, not recognized
+failure IDs. Balanced keeps distinct representatives to avoid needless recovery.
 Existing default behavior is unchanged. Token targets are soft and may be
 exceeded to preserve mandatory evidence and continuations. Re-rendering a
 capture never reruns the process. Source requests start from a conservative

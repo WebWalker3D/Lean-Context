@@ -85,6 +85,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     session_id, epoch = resolve_scope(store, session_id, epoch, environ=env)
     scope = validate_scope(session_id, epoch, known_refs)
     adaptive = policy['adaptive'] if adaptive is None else adaptive
+    implicit_balanced_passthrough = plain_small is None and policy['profile']=='balanced'
     plain_small = policy['plain_small'] if plain_small is None else plain_small
     compare_last = policy['compare_last'] if compare_last is None else compare_last
     token_budget = policy['token_budget'] if token_budget is None else token_budget
@@ -227,11 +228,12 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
             and token_budget is None and view.diagnostic_ref and not scope
             and not (timed_out or limited.is_set()) and len(body)<=max_chars):
         exact = header + body + f'\nDiagnostic snapshot: {view.diagnostic_ref}\n' + footer
-        if len(exact.encode('utf-8')) < len(result_text.encode('utf-8')):
+        if len(exact)<=max_chars and len(exact.encode('utf-8')) < len(result_text.encode('utf-8')):
             result_text = exact
             actual_strategy = 'diagnostic-raw'
+    passthrough_limit = min(2048,max_chars) if implicit_balanced_passthrough else 512
     if (plain_small and not view.changed and exit_code == 0 and not stderr
-            and len(stdout) <= 512 and b'\x00' not in stdout):
+            and len(stdout) <= passthrough_limit and b'\x00' not in stdout):
         try:
             result_text = stdout.decode('utf-8')
         except UnicodeDecodeError:
