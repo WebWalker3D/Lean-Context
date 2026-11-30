@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import unittest
 
 from leancontext.dashboard import dashboard,render_dashboard
@@ -33,6 +34,9 @@ class StorageLifecycleTests(unittest.TestCase):
         self.assertEqual(self.store.read(ref),'evidence to keep')
         self.assertEqual(storage_status(self.store)['active_sessions'],1)
         change_session(self.store,'end','active')
+        past=time.time()-3600
+        for suffix in ('.json','.gz'):
+            os.utime(self.store._path(ref,suffix),(past,past))
         result=cleanup(self.store,apply=True)
         self.assertFalse(result['blocked'])
         self.assertEqual(result['deleted_groups'],1)
@@ -45,6 +49,9 @@ class StorageLifecycleTests(unittest.TestCase):
                                'strategy':'generic','command_family':'pytest','session_id':'s','epoch':'e'})
         self.store.record({'operation':'recall','emitted_bytes':20})
         names=list((self.store.base/'events').glob('*.json'))
+        past=time.time()-3600
+        for name in names:
+            os.utime(name,(past,past))
         duplicate=names[0]
         data=duplicate.read_bytes()
         before=usage_report(self.store)
@@ -68,6 +75,8 @@ class StorageLifecycleTests(unittest.TestCase):
         folder.mkdir()
         p=folder/('a'*64+'.json')
         p.write_bytes(b'x'*(1100*1024))
+        past=time.time()-3600
+        os.utime(p,(past,past))
         self.assertTrue(storage_status(self.store)['over_limit'])
         dry=cleanup(self.store,to_limit=True)
         self.assertGreaterEqual(dry['selected_groups'],1)
