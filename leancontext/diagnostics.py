@@ -156,9 +156,8 @@ def render_report(report: DiagnosticReport, *, ref: str, max_chars: int = 6000,
     for notice in report.notices:
         parts.append(f'NOTICE: {notice}\n')
     if report.diagnostics:
-        example_ids = ' '.join(item.id for item in report.diagnostics[:2])
-        parts.append(f'Artifact {ref}. Recall details in one call: recall-many {ref} {example_ids} '
-                     '(or group IDs/exact identifiers; same project --root).\n')
+        parts.append(f'Artifact {ref}. Recall only missing evidence: recall-many {ref} G1 '
+                     '(G groups first; F/D IDs for individual details; same project --root).\n')
         if raw_ref and raw_ref != ref:
             parts.append(f'Raw output: {raw_ref}; use line recall for omitted logs.\n')
     else:

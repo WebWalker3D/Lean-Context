@@ -142,7 +142,7 @@ class ActivityTests(unittest.TestCase):
             env, dropped = _trial_env(Path('/c'))
         self.assertEqual(dropped,['CLAUDECODE','CLAUDE_CODE_SESSION_ID','CLAUDE_EFFORT','LEANCONTEXT_SESSION_ID'])
         self.assertEqual(env['CLAUDE_CODE_USE_BEDROCK'],'0')
-        self.assertEqual(env['LEANCONTEXT_CACHE_HOME'],'/c')
+        self.assertEqual(env['LEANCONTEXT_CACHE_HOME'],str(Path('/c')))
         self.assertNotIn('CLAUDECODE',env)
         with mock.patch.dict(os.environ, fake, clear=True):
             env, _ = _trial_env(Path('/c'),{'PYTEST_DISABLE_PLUGIN_AUTOLOAD':'1'})
@@ -180,7 +180,7 @@ class TreatmentActivationTests(unittest.TestCase):
             manifest.write_text(json.dumps({'repo':str(repo),'commit':commit,'agent':'claude',
                 'agent_argv':[sys.executable,'-c',agent,'{worktree}','{mcp_config}','{cache_home}','{prompt}'],
                 'prompt':'task','verify_argv':[sys.executable,'-c',verifier,'{worktree}'],
-                'verify_outside_worktree':True,'profile':'balanced','treatment_launcher':LAUNCHER,
+                'verify_outside_worktree':True,'profile':'balanced','treatment_launcher':LAUNCHER,'mcp':True,
                 'repetitions':1,'seed':3,'timeout':30,'verify_timeout':30,'stdout_is_session':True,
                 'worktree_root':str(root/'neutral')}))
             out = root/'out'

@@ -90,6 +90,9 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     token_budget = policy['token_budget'] if token_budget is None else token_budget
     from .budget import TokenBudget
     meter = TokenBudget(token_budget, encoding, adaptive)
+    # The benchmark showed that deferring distinct evidence caused costly
+    # recall. Balanced is evidence-first; aggressive/explicit progressive may defer.
+    progressive_mode = progressive if progressive is not None else (adaptive and policy['profile'] != 'balanced')
     if strategy not in STRATEGIES:
         raise ValueError('strategy must be one of: ' + ', '.join(STRATEGIES))
     if not argv or any(not isinstance(a, str) or '\x00' in a for a in argv):
@@ -199,7 +202,7 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     def render(limit):
         return compact(body, store=store, max_chars=limit-len(header)-len(footer)-receipt_reserve,
                        kind='command-result', metadata=result_meta, strategy=strategy,
-                       progressive=adaptive if progressive is None else progressive)
+                       progressive=progressive_mode)
     view = render(cap)
     preferred = meter.char_limit(ceiling, strategy=view.strategy, exit_code=exit_code, minimum=1200)
     if preferred < cap:
@@ -217,6 +220,16 @@ def run_command(argv: list[str], *, store: Store, cwd: str | Path | None = None,
     result_text = header + view.text + footer
     # This opt-in affects presentation only, not capture, recovery or status.
     actual_strategy = view.strategy
+    # Avoid replacing a small already-useful diagnostic with a larger wrapper.
+    # Balanced auto only: preserve complete raw source and snapshot reference.
+    # Never expand large captures or override an explicitly requested view.
+    if (policy['profile']=='balanced' and strategy=='auto' and progressive is None
+            and token_budget is None and view.diagnostic_ref and not scope
+            and not (timed_out or limited.is_set()) and len(body)<=max_chars):
+        exact = header + body + f'\nDiagnostic snapshot: {view.diagnostic_ref}\n' + footer
+        if len(exact.encode('utf-8')) < len(result_text.encode('utf-8')):
+            result_text = exact
+            actual_strategy = 'diagnostic-raw'
     if (plain_small and not view.changed and exit_code == 0 and not stderr
             and len(stdout) <= 512 and b'\x00' not in stdout):
         try:

@@ -115,7 +115,7 @@ def handle_claude_hook(payload: dict, *, max_chars: int = 6000,
         notice = f"\n[Raw Claude hook JSON: {raw_ref}]\n"
         def render(target):
             return compact(stdout,store=store,max_chars=target-len(notice),kind='claude-bash-output',
-                           metadata={'raw_hook_ref':raw_ref,'command':command},progressive=policy['adaptive'])
+                           metadata={'raw_hook_ref':raw_ref,'command':command},progressive=policy['profile']=='aggressive')
         view=render(cap)
         preferred=meter.char_limit(max_chars,strategy=view.strategy,exit_code=0,minimum=640)
         if preferred<cap:

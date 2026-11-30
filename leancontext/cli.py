@@ -358,6 +358,8 @@ def main(argv=None) -> int:
                 result = run_command(command, **kw, compare_to=args.compare_to)
                 if args.json:
                     _json(asdict(result))
+                elif result.strategy=='plain-small':
+                    sys.stdout.buffer.write(result.text.encode('utf-8'))
                 else:
                     print(result.text, end='' if result.text.endswith('\n') else '\n')
                 return result.exit_code

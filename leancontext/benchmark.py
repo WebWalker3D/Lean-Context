@@ -49,7 +49,7 @@ def _config(manifest):
     allowed = {'repo','commit','agent','agent_argv','verify_argv','prompt','repetitions','seed',
                'timeout','verify_timeout','session_logs','stdout_is_session','claude_hooks','settings',
                'profile','treatment_launcher','verify_outside_worktree','workload','worktree_root',
-               'treatment_argv','env'}
+               'treatment_argv','env','mcp'}
     if set(obj)-allowed:
         raise ValueError('Unknown benchmark manifest keys: '+', '.join(sorted(set(obj)-allowed)))
     root = Path(obj['repo']).expanduser().resolve(strict=True)
@@ -72,7 +72,7 @@ def _config(manifest):
         if (not isinstance(name,str) or not name or len(name)>512 or '\\' in name
                 or ':' in name or PurePosixPath(name).is_absolute() or '..' in PurePosixPath(name).parts):
             raise ValueError('Use explicit safe relative POSIX session log paths')
-    for field in ('stdout_is_session','claude_hooks'):
+    for field in ('stdout_is_session','claude_hooks','mcp'):
         if type(obj.get(field,False)) is not bool:
             raise ValueError(f'{field} must be boolean')
     if obj.get('claude_hooks') and obj['agent'] != 'claude':
@@ -115,7 +115,7 @@ def _config(manifest):
 def _check_unintegrated(root):
     # A frozen source commit already containing a LeanContext integration is
     # not an untreated baseline. Reject instead of stripping arbitrary config.
-    for name in ('AGENTS.md','CLAUDE.md','.codex/config.toml','.mcp.json','.claude/settings.local.json'):
+    for name in ('AGENTS.md','CLAUDE.md','.codex/config.toml','.mcp.json','.claude/settings.local.json','.leancontext/config.json'):
         path = _checked_path(root,name)
         if not path.exists():
             continue
@@ -294,11 +294,30 @@ def _trial(config, launcher, output, pair, arm):
             private.mkdir(mode=0o700)
         mcp_config = private/'no-mcp.json'
         if arm=='treatment':
-            setup_project(checkout,config['agent'],config.get('treatment_launcher') or launcher,
-                          hooks=config.get('claude_hooks',False),profile=config.get('profile'))
+            pinned = config.get('treatment_launcher')
+            if pinned:
+                # Use the pinned version's real installer so historical
+                # v0.5.0 results remain reproducible, not redefined by this fix.
+                setup_args = [*pinned,'setup','--root',str(checkout),'--agent',config['agent']]
+                if config.get('profile'):
+                    setup_args += ['--profile',config['profile']]
+                if config.get('claude_hooks'):
+                    setup_args += ['--hooks']
+                if 'mcp' in config:
+                    setup_args += ['--mcp' if config['mcp'] else '--no-mcp']
+                setup_env, _ = _trial_env(private/'local-cache',config.get('env'))
+                installed = subprocess.run(setup_args,cwd=checkout,env=setup_env,capture_output=True,
+                                           text=True,encoding='utf-8',timeout=60)
+                if installed.returncode:
+                    raise ValueError('Pinned treatment setup failed: '+installed.stderr[:500])
+            else:
+                setup_project(checkout,config['agent'],launcher,hooks=config.get('claude_hooks',False),
+                              profile=config.get('profile'),mcp=config.get('mcp',False))
             trial['profile'] = effective(checkout)['profile']
-            if config['agent']=='claude':
+            if config['agent']=='claude' and (checkout/'.mcp.json').is_file():
                 mcp_config = checkout/'.mcp.json'
+            trial['mcp_enabled'] = ((checkout/'.mcp.json').is_file() if config['agent']=='claude'
+                                    else (checkout/'.codex/config.toml').is_file())
         if mcp_config.parent == private:
             _atomic(mcp_config,b'{"mcpServers": {}}\n')
         # Harness capture is separate from the application's local ledger.
@@ -352,12 +371,17 @@ def _trial(config, launcher, output, pair, arm):
         # ledger lands in the user's default cache. Each worktree path is new,
         # so that namespace belongs to this trial: move it into the trial.
         default_cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home()/'.cache')
-        external = Store.default_state_dir(checkout,cache_home=default_cache)
+        external = Store.global_state_dir(checkout,cache_home=default_cache)
         if external.is_dir() and not external.is_symlink():
             moved = directory/'external-cache'/'leancontext'/external.name
             moved.parent.mkdir(parents=True,mode=0o700)
             shutil.move(str(external),str(moved))
             trial['external_ledger'] = usage_report(Store(checkout,moved))
+        workspace_state=checkout/'.leancontext/state'
+        if workspace_state.is_dir() and not workspace_state.is_symlink():
+            dest=directory/'workspace-cache'
+            shutil.move(str(workspace_state),str(dest))
+            trial['workspace_ledger']=usage_report(Store(checkout,dest))
         # Retain tracked diff and untracked path status for later inspection.
         # Record new files as intent-to-add so the retained patch includes them.
         run_command(['git','add','-A','--intent-to-add'],store=capture,cwd=checkout,timeout=30,

@@ -11,7 +11,7 @@ from .store import Store
 PROTOCOLS = ('2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25')
 TOOL = {
     'name': 'context',
-    'description': 'Read-only local context: files, literal search, exact source, outlines, archived output. diagnostics indexes failures; recall_many gets whole details by F/D IDs, G representatives, or exact test identifiers. Diagnostic max_chars is a soft target. Read exact source before edits.',
+    'description': 'Optional archived evidence and batched symbol inspection. Prefer native source tools for ordinary reads/searches. recall_many: G representatives or F/D details. Oversized max_chars requests are clamped; required diagnostic evidence may exceed target.',
     'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False},
     'inputSchema': {'type': 'object', 'required': ['op'], 'additionalProperties': False,
         'properties': {
@@ -32,7 +32,7 @@ TOOL = {
                           'items': {'type': 'string', 'minLength': 1, 'maxLength': 2000}},
             'strategy': {'type': 'string', 'enum': ['auto', 'pytest', 'compiler', 'structured', 'source', 'generic']},
             'progressive': {'type': 'boolean', 'description': 'Diagnostics only: retain the complete recognized index; defer whole representatives'},
-            'max_chars': {'type': 'integer', 'minimum': 512, 'maximum': 12000}
+            'max_chars': {'type': 'integer', 'description': 'Returned character target, clamped to 512–12000; diagnostic minimum may exceed target'}
         }}
 }
 
@@ -61,6 +61,15 @@ def render_result(result: dict, max_chars: int = 6000) -> str:
     return ''.join(lines)+notice
 
 
+def _request_budget(arguments):
+    requested = arguments.get('max_chars', 6000)
+    if type(requested) is not int:
+        raise ValueError('max_chars must be an integer')
+    cap = max(512, min(12000, requested))
+    notice = '' if cap == requested else f'\n[max_chars clamped to {cap}; use continuation if needed.]\n'
+    return max(512, cap-len(notice)), notice, cap
+
+
 def context_action(store: Store, args: dict, *, origin='mcp') -> dict:
     if not isinstance(args, dict):
         raise ValueError('arguments must be an object')
@@ -78,9 +87,7 @@ def context_action(store: Store, args: dict, *, origin='mcp') -> dict:
     for field in ('start', 'end', 'limit', 'offset', 'max_chars'):
         if field in args and (not isinstance(args[field], int) or isinstance(args[field], bool)):
             raise ValueError(f'{field} must be an integer')
-    max_chars = args.get('max_chars', 6000)
-    if not 512 <= max_chars <= 12000:
-        raise ValueError('max_chars must be 512–12000')
+    max_chars, _, _ = _request_budget(args)
     from .budget import TokenBudget
     meter = TokenBudget(args.get('token_budget'), args.get('encoding'), args.get('adaptive', False))
     max_chars = meter.char_limit(max_chars, operation=op)
@@ -105,7 +112,7 @@ def context_action(store: Store, args: dict, *, origin='mcp') -> dict:
     if op == 'diagnostics':
         from .diagnostics import diagnose
         return diagnose(store, args.get('ref', ''), max_chars=max_chars,
-                        strategy=args.get('strategy', 'auto'), progressive=args.get('progressive', False) or meter.adaptive)
+                        strategy=args.get('strategy', 'auto'), progressive=args.get('progressive', meter.adaptive and args.get('profile')!='balanced'))
     if op == 'recall_many':
         return recall_many(store, args.get('ref', ''), selectors=args.get('selectors'),
                            max_chars=max_chars, strategy=args.get('strategy', 'auto'))
@@ -135,7 +142,8 @@ def render_context(store, arguments, value, *, origin='mcp'):
     from .budget import TokenBudget
     op = arguments['op']
     meter = TokenBudget(arguments.get('token_budget'), arguments.get('encoding'), arguments.get('adaptive', False))
-    max_chars = meter.char_limit(arguments.get('max_chars', 6000), operation=op)
+    requested_budget, clamp_notice, cap = _request_budget(arguments)
+    max_chars = meter.char_limit(requested_budget, operation=op)
     scope = validate_scope(arguments.get('session_id'), arguments.get('epoch'), arguments.get('known_refs'))
     source_op = op in ('files','search','read','outline','inspect_symbol','index')
     returned = render_result(value, max(512,max_chars-150) if scope and source_op else max_chars)
@@ -149,7 +157,7 @@ def render_context(store, arguments, value, *, origin='mcp'):
             dedup = False
         if scope:
             extra = {'evidence_receipt': receipt, 'evidence_response_ref': response, 'evidence_deduplicated': dedup}
-        returned, measurement = meter.finish(returned)
+        returned, measurement = meter.finish(returned + clamp_notice)
         if measurement:
             extra['token_measurement'] = measurement
         store.record({'operation':'context_'+op, 'emitted_chars':len(returned),
@@ -158,15 +166,18 @@ def render_context(store, arguments, value, *, origin='mcp'):
                       'evidence_deduplicated':dedup, 'artifact_refs':[response,receipt,*(arguments.get('known_refs') or [])],
                       'origin':origin, 'profile':arguments.get('profile'),
                       'token_measurement':measurement})
-    elif meter.active:
+    elif meter.active or clamp_notice:
         original_returned = returned
-        returned, measurement = meter.finish(returned)
-        extra['token_measurement'] = measurement
+        returned, measurement = meter.finish(returned + clamp_notice)
+        if measurement:
+            extra['token_measurement'] = measurement
         # The recovery handler already records its payload; account only the
         # extra token-budget notice bytes as another local event, not another recall.
         store.scoped(arguments.get('session_id'), arguments.get('epoch'),origin=origin).record({
             'operation':'budget_measurement', 'emitted_bytes':max(0,len(returned.encode('utf-8'))-len(original_returned.encode('utf-8'))),
             'token_measurement':measurement})
+    if clamp_notice:
+        extra['budget_clamped'] = {'requested':arguments['max_chars'],'effective':cap}
     return returned, extra
 
 
