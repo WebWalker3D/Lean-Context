@@ -16,7 +16,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from leancontext.audit import audit_paths  # noqa: E402
 
 METRICS = ("input_tokens", "uncached_input_tokens", "cached_input_tokens", "cache_creation_input_tokens",
-           "output_tokens", "reasoning_output_tokens", "total_tokens")
+           "output_tokens", "reasoning_output_tokens", "total_tokens", "non_cache_read_tokens")
+
+
+def _blocked(directory: Path) -> str | None:
+    """Provider refusal before the task could be attempted (e.g. a usage limit)."""
+    try:
+        for raw in (directory / "agent.stdout.jsonl").open("rb"):
+            r = json.loads(raw)
+            if r.get("type") == "result" and (r.get("api_error_status") == 429
+                                              or "limit" in str(r.get("result", "")).casefold()
+                                              and r.get("is_error")):
+                return "provider_usage_limit_429"
+            if r.get("type") in ("error", "turn.failed"):
+                text = json.dumps(r).casefold()
+                if "429" in text or "usage limit" in text or "rate limit" in text:
+                    return "provider_usage_limit_429"
+    except (OSError, ValueError):
+        return None
+    return None
 
 
 def _num(value):
@@ -82,6 +100,10 @@ def _usage(trial: dict, host: str) -> dict:
     else:
         # Codex cached input is a subset of input; cache writes are not separated from uncached input.
         row["uncached_input_tokens"] = inp - cached if None not in (inp, cached) else None
+    # Total minus cache reads: Claude raw input + cache writes + output; Codex
+    # uncached input + output. Cache reads dominate totals and are cheap.
+    row["non_cache_read_tokens"] = (row["total_tokens"] - cached
+                                    if None not in (row["total_tokens"], cached) else None)
     return {k: row.get(k) for k in METRICS}
 
 
@@ -144,14 +166,6 @@ def _verify(directory: Path) -> dict | None:
     return {"passed": bool(data.get("passed")), "checks": checks}
 
 
-def r_mtime(directory: Path) -> float:
-    """Start order proxy: the trial directory is created when its trial starts."""
-    try:
-        return min(p.stat().st_mtime for p in directory.iterdir())
-    except (OSError, ValueError):
-        return directory.stat().st_mtime
-
-
 def collect(run_dirs: list[Path]) -> list[dict]:
     trials = []
     for run in run_dirs:
@@ -161,8 +175,16 @@ def collect(run_dirs: list[Path]) -> list[dict]:
             # Read each trial's own record: a run's report.json can omit trials
             # (repetition 2 for Claude had two harness processes share outputs).
             records = sorted(Path(row["output"]).glob("pair-*-*/trial.json"))
+            # Execution order comes from the harness's recorded schedule.
+            schedule = []
+            for name in ("report.json", "partial.json"):
+                path = Path(row["output"]) / name
+                if path.exists():
+                    schedule = [(s["pair"], s["arm"]) for s in json.loads(path.read_text())["plan"]["schedule"]]
+                    break
+            rank = {key: i for i, key in enumerate(schedule)}
             ordered = sorted((json.loads(r.read_text()) for r in records),
-                             key=lambda t: r_mtime(Path(row["output"]) / f"pair-{t['pair']:02d}-{t['arm']}"))
+                             key=lambda t: rank.get((t["pair"], t["arm"]), 99))
             for trial in ordered:
                 position += 1
                 host, workload = row["host"], row["workload"]
@@ -176,6 +198,7 @@ def collect(run_dirs: list[Path]) -> list[dict]:
                     "repetition": program["repetition"], "host": host, "workload": workload,
                     "arm": trial["arm"], "manifest_index": row["index"], "harness_seed": row["harness_seed"],
                     "position_in_host_queue": position,
+                    "blocked": _blocked(directory),
                     "passed": trial["passed"], "agent_exit": trial["agent_exit"], "verify_exit": trial["verify_exit"],
                     "capture_incomplete": trial.get("capture_incomplete"),
                     "wall_seconds": trial["wall_seconds"], "agent_seconds": trial["agent_seconds"],
@@ -214,8 +237,9 @@ def pairs(trials: list[dict]) -> list[dict]:
     for host, workload, rep in keys:
         arms = {t["arm"]: t for t in trials if (t["host"], t["workload"], t["repetition"]) == (host, workload, rep)}
         b, a = arms.get("baseline"), arms.get("treatment")
-        if not b or not a:
-            rows.append({"host": host, "workload": workload, "repetition": rep, "incomplete_pair": True})
+        if not b or not a or b["blocked"] or a["blocked"]:
+            rows.append({"host": host, "workload": workload, "repetition": rep, "incomplete_pair": True,
+                         "reason": (b or {}).get("blocked") or (a or {}).get("blocked") or "missing arm"})
             continue
         row = {"host": host, "workload": workload, "repetition": rep,
                "baseline_first": b["position_in_host_queue"] < a["position_in_host_queue"],
@@ -233,12 +257,42 @@ def pairs(trials: list[dict]) -> list[dict]:
     return rows
 
 
+def valid_trials(trials: list[dict]) -> list[dict]:
+    """Trials whose pair was not blocked by the provider; blocked pairs are reported separately."""
+    blocked = {(t["host"], t["workload"], t["repetition"]) for t in trials if t["blocked"]}
+    return [t for t in trials if (t["host"], t["workload"], t["repetition"]) not in blocked]
+
+
+def by_workload(trials: list[dict]) -> list[dict]:
+    rows = []
+    valid = valid_trials(trials)
+    for host in sorted({t["host"] for t in valid}):
+        for workload in ("debug", "explore", "implement"):
+            sel = [t for t in valid if t["host"] == host and t["workload"] == workload]
+            if not sel:
+                continue
+            row = {"host": host, "workload": workload, "pairs": len(sel) // 2}
+            for arm in ("baseline", "treatment"):
+                arm_rows = [t for t in sel if t["arm"] == arm]
+                row[arm] = {"passed": sum(t["passed"] for t in arm_rows),
+                            **{m: sum(t["usage"][m] for t in arm_rows)
+                               if all(t["usage"][m] is not None for t in arm_rows) else None
+                               for m in ("total_tokens", "non_cache_read_tokens", "output_tokens")},
+                            "tool_calls": sum(t["tool_calls"] or 0 for t in arm_rows),
+                            "wall_seconds": round(sum(t["wall_seconds"] for t in arm_rows), 1)}
+            for m in ("total_tokens", "non_cache_read_tokens", "output_tokens", "tool_calls", "wall_seconds"):
+                row[f"{m}_pct"] = _pct(row["treatment"][m], row["baseline"][m])
+            rows.append(row)
+    return rows
+
+
 def aggregate(trials: list[dict]) -> dict:
     out = {}
+    valid = valid_trials(trials)
     for host in sorted({t["host"] for t in trials}):
         host_rows = {}
         for arm in ("baseline", "treatment"):
-            rows = [t for t in trials if t["host"] == host and t["arm"] == arm]
+            rows = [t for t in valid if t["host"] == host and t["arm"] == arm]
             passed = sum(t["passed"] for t in rows)
             sums = {}
             for m in METRICS:
@@ -261,12 +315,17 @@ def aggregate(trials: list[dict]) -> dict:
         host_rows["change"] = {m: _pct(a["tokens"][m], b["tokens"][m]) for m in METRICS}
         host_rows["change"]["wall_seconds"] = _pct(a["wall_seconds"], b["wall_seconds"])
         host_rows["change"]["tool_calls"] = _pct(a["tool_calls"], b["tool_calls"])
-        pair_pcts = [p["total_tokens"]["pct"] for p in pairs([t for t in trials if t["host"] == host])
+        pair_pcts = [p["total_tokens"]["pct"] for p in pairs([t for t in valid if t["host"] == host])
                      if not p.get("incomplete_pair") and p["total_tokens"]["pct"] is not None]
         host_rows["per_pair_total_token_change_pct"] = pair_pcts
         host_rows["median_pair_total_token_change_pct"] = statistics.median(pair_pcts) if pair_pcts else None
         host_rows["pairs_treatment_fewer_total_tokens"] = sum(p < 0 for p in pair_pcts)
-        ledgers = [t["ledger"] for t in trials if t["host"] == host and t["arm"] == "treatment" and t["ledger"]]
+        nc = [p["non_cache_read_tokens"]["pct"] for p in pairs([t for t in valid if t["host"] == host])
+              if not p.get("incomplete_pair") and p["non_cache_read_tokens"]["pct"] is not None]
+        host_rows["per_pair_non_cache_read_change_pct"] = nc
+        host_rows["median_pair_non_cache_read_change_pct"] = statistics.median(nc) if nc else None
+        host_rows["blocked_trials"] = sum(1 for t in trials if t["host"] == host and t["blocked"])
+        ledgers = [t["ledger"] for t in valid if t["host"] == host and t["arm"] == "treatment" and t["ledger"]]
         host_rows["treatment_ledger"] = {
             k: sum(l[k] for l in ledgers) for k in ("events", "original_bytes", "emitted_bytes", "recovery_calls",
                                                      "recovery_bytes", "gross_bytes_avoided", "net_bytes_avoided",
@@ -293,7 +352,8 @@ def tables(trials, pair_rows, agg) -> str:
     lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
     for p in pair_rows:
         if p.get("incomplete_pair"):
-            lines.append(f"| {p['host']} | {p['workload']} | {p['repetition']} | incomplete pair |||||||| ")
+            lines.append(f"| {p['host']} | {p['workload']} | {p['repetition']} | excluded: {p['reason']} "
+                         "| | | | | | | |")
             continue
         tt, ui, ot, tc, ws = p["total_tokens"], p["uncached_input_tokens"], p["output_tokens"], p["tool_calls"], p["wall_seconds"]
         lines.append(
@@ -305,7 +365,17 @@ def tables(trials, pair_rows, agg) -> str:
             f"| {_f(tc['baseline'])} → {_f(tc['treatment'])} "
             f"| {_f(p['treatment_leancontext_calls'])} ({_f(p['treatment_recall_calls'])}) "
             f"| {_f(ws['baseline'])} → {_f(ws['treatment'])} |")
-    lines += ["", "## Per-host aggregates (sums over all trials of each arm)", ""]
+    lines += ["", "## Per-workload comparison (valid pairs, summed over repetitions)", "",
+              "| Host | Workload | Pairs | Pass B/T | Total tokens B → T (Δ%) | Excl. cache reads B → T (Δ%) "
+              "| Tool calls Δ% | Wall Δ% |", "|---|---|---|---|---|---|---|---|"]
+    for w in by_workload(trials):
+        b, a = w["baseline"], w["treatment"]
+        lines.append(f"| {w['host']} | {w['workload']} | {w['pairs']} | {b['passed']}/{a['passed']} "
+                     f"| {_f(b['total_tokens'])} → {_f(a['total_tokens'])} ({_f(w['total_tokens_pct'], '%')}) "
+                     f"| {_f(b['non_cache_read_tokens'])} → {_f(a['non_cache_read_tokens'])} "
+                     f"({_f(w['non_cache_read_tokens_pct'], '%')}) | {_f(w['tool_calls_pct'], '%')} "
+                     f"| {_f(w['wall_seconds_pct'], '%')} |")
+    lines += ["", "## Per-host aggregates (sums over valid pairs of each arm)", ""]
     for host, h in agg.items():
         b, a, c = h["baseline"], h["treatment"], h["change"]
         lines += [f"### {host}", "", "| Metric | Baseline | Treatment | Change |", "|---|---|---|---|"]
@@ -322,6 +392,9 @@ def tables(trials, pair_rows, agg) -> str:
         lines.append(f"| trials using LeanContext | {b['trials_with_leancontext_use']} | {a['trials_with_leancontext_use']} | |")
         lines.append(f"| LeanContext calls | {b['leancontext_calls']} | {a['leancontext_calls']} | |")
         lines.append(f"| median per-pair total-token change | | | {_f(h['median_pair_total_token_change_pct'], '%')} |")
+        lines.append(f"| median per-pair change excluding cache reads | | | "
+                     f"{_f(h['median_pair_non_cache_read_change_pct'], '%')} |")
+        lines.append(f"| trials blocked by provider usage limit (excluded with their pair) | | | {h['blocked_trials']} |")
         lines.append(f"| pairs where treatment used fewer total tokens | | | "
                      f"{h['pairs_treatment_fewer_total_tokens']}/{len(h['per_pair_total_token_change_pct'])} |")
         L = h["treatment_ledger"]
@@ -345,7 +418,8 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "trials.json").write_text(json.dumps(trials, indent=2, sort_keys=True) + "\n")
     (args.out / "pairs.json").write_text(json.dumps(pair_rows, indent=2, sort_keys=True) + "\n")
-    (args.out / "summary.json").write_text(json.dumps(agg, indent=2, sort_keys=True) + "\n")
+    (args.out / "summary.json").write_text(json.dumps({"hosts": agg, "by_workload": by_workload(trials)},
+                                                      indent=2, sort_keys=True) + "\n")
     (args.out / "tables.md").write_text(tables(trials, pair_rows, agg))
     print((args.out / "tables.md").read_text())
 

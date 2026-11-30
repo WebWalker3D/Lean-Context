@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 (unreleased — benchmark results under review)
+
+- Run the first real frontier-model CLI benchmark (Claude Code 2.1.332, Codex CLI 0.172.0; 24 trials, 20 valid). Result: no demonstrated token reduction on Claude (total −14.7%, excluding cache reads +9.1%) and a consistent increase on Codex (+39.7% total, 6/6 pairs); correctness unchanged. See docs/FRONTIER_BENCHMARKS.md.
+- Benchmark: activate the requested profile with a pinned treatment launcher; arm-neutral worktree/cache paths; drop launching host-session variables; identical `env` controls; verification outside the agent worktree; `{worktree}`, `{mcp_config}`, `{cache_home}` and `{treatment_args}` placeholders and treatment-only `treatment_argv`; tool-call and LeanContext adoption counts; patches include new files; ledgers captured from the default cache too.
+- Audit: use Claude stream-json `result` totals instead of partial per-block message snapshots (previously undercounted Claude output severalfold) and report its thinking tokens; read codex-cli 0.17x top-level `cache_write_input_tokens`.
+- Add the `stockroom` benchmark fixture, three workloads with hidden acceptance tests, reference solutions, model-free verifier qualification, a program runner, and a sanitized results analyzer with a history-leak scan.
+- Known issues found (not fixed): `leancontext run` cannot write its default cache under Codex's workspace-write sandbox; Codex ignores the project MCP config until the project is trusted globally; Codex requests `max_chars` above the MCP maximum and retries.
+
 ## 0.5.0
 
 - Connect conservative, balanced and aggressive project profiles to CLI, runner, batch and MCP.

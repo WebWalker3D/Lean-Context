@@ -163,6 +163,29 @@ novel. Its implementation emphasizes a small offline distribution, recoverable
 evidence, cautious host integration, and measurements with clear denominators.
 See [research and comparisons](docs/RESEARCH.md).
 
+## Frontier CLI benchmark results (v0.5.1 qualification, under review)
+
+Real authenticated Claude Code 2.1.332 (`claude-opus-5-5`, medium effort) and
+Codex CLI 0.172.0 (`gpt-6.2-sol`, medium) sessions; LeanContext 0.5.0 balanced
+profile vs. an untreated baseline; three coding workloads; 24 trials, 20 valid
+(4 Claude trials were blocked by the account's 5-hour usage limit). Observed
+provider counters, independent hidden-test verification:
+
+| Host | Valid pairs | Correct B/T | Total tokens | Excluding cache reads | Tool calls | Wall time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Claude Code | 4 | 4/4 · 4/4 | −14.7% | **+9.1%** | −5.1% | −3.0% |
+| Codex CLI | 6 | 6/6 · 6/6 | **+39.7%** | **+30.0%** | +126% | +4.4% |
+
+**LeanContext v0.5.0 did not demonstrably reduce frontier-model token use on
+these workloads, and it increased Codex use in every pair.** Claude's lower
+total is not attributable to LeanContext: its local net saving was ~47 KB,
+while the cache-read difference was ~299k tokens from differing turn counts,
+and tokens excluding cache reads rose. Codex routed ordinary reads through MCP
+(net 0 bytes saved, 35 of 108 calls rejected for exceeding `max_chars`),
+doubling round trips. Correctness was unchanged. Full methodology, per-pair
+data, counterexamples and product findings:
+[docs/FRONTIER_BENCHMARKS.md](docs/FRONTIER_BENCHMARKS.md).
+
 ## Results: what is measured
 
 These are local payload measurements, **not billed-token, quota, or whole-agent
