@@ -1,0 +1,2042 @@
+[
+  {
+    "agent_exit": 0,
+    "agent_seconds": 212.62486915197223,
+    "arm": "baseline",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 2538672003,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 0,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 1,
+    "profile": null,
+    "repetition": 1,
+    "tool_calls": 11,
+    "tool_calls_by_kind": {
+      "file_change": 3,
+      "shell": 8
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 234880,
+      "input_tokens": 263677,
+      "non_cache_read_tokens": 38631,
+      "output_tokens": 9834,
+      "reasoning_output_tokens": 2353,
+      "total_tokens": 273511,
+      "uncached_input_tokens": 28797
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 16
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "206 passed in 0.39s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 214.1238,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 219.92935473192483,
+    "arm": "treatment",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 2538672003,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 4,
+    "leancontext_calls_by_kind": {
+      "shell": 4
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 3
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 3,
+          "emitted_bytes": 4282,
+          "original_bytes": 4282
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 4282,
+      "events": 3,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {
+        "run": 3
+      },
+      "original_bytes": 4282,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 0,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 2,
+    "profile": "balanced",
+    "repetition": 1,
+    "tool_calls": 15,
+    "tool_calls_by_kind": {
+      "file_change": 4,
+      "shell": 11
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 322048,
+      "input_tokens": 363785,
+      "non_cache_read_tokens": 51375,
+      "output_tokens": 9638,
+      "reasoning_output_tokens": 2252,
+      "total_tokens": 373423,
+      "uncached_input_tokens": 41737
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 14
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "198 passed in 0.38s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 221.4772,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 83.86971754021943,
+    "arm": "treatment",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 11,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 500725,
+      "message_sum_output_tokens": 10757,
+      "result_record_input_tokens": 500725,
+      "result_record_output_tokens": 10757
+    },
+    "claude_snapshot_output_sum": 128,
+    "harness_seed": 3753204940,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 1,
+    "leancontext_calls_by_kind": {
+      "shell": 1
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 1
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 1,
+          "emitted_bytes": 1374,
+          "original_bytes": 1374
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 1374,
+      "events": 1,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {
+        "run": 1
+      },
+      "original_bytes": 1374,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 1,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 3,
+    "profile": "balanced",
+    "repetition": 1,
+    "tool_calls": 10,
+    "tool_calls_by_kind": {
+      "Bash": 8,
+      "Read": 1,
+      "Write": 1
+    },
+    "usage": {
+      "cache_creation_input_tokens": 50706,
+      "cached_input_tokens": 449998,
+      "input_tokens": 500725,
+      "non_cache_read_tokens": 61484,
+      "output_tokens": 10757,
+      "reasoning_output_tokens": 1085,
+      "total_tokens": 511482,
+      "uncached_input_tokens": 21
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "183 passed in 0.22s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 84.8869,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 92.93157093413174,
+    "arm": "baseline",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 14,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 505455,
+      "message_sum_output_tokens": 11525,
+      "result_record_input_tokens": 505455,
+      "result_record_output_tokens": 11525
+    },
+    "claude_snapshot_output_sum": 173,
+    "harness_seed": 3753204940,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 1,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 4,
+    "profile": null,
+    "repetition": 1,
+    "tool_calls": 13,
+    "tool_calls_by_kind": {
+      "Bash": 13
+    },
+    "usage": {
+      "cache_creation_input_tokens": 37254,
+      "cached_input_tokens": 468176,
+      "input_tokens": 505455,
+      "non_cache_read_tokens": 48804,
+      "output_tokens": 11525,
+      "reasoning_output_tokens": 1427,
+      "total_tokens": 516980,
+      "uncached_input_tokens": 25
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "185 passed in 0.21s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 93.7645,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 26.411711893975735,
+    "arm": "treatment",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 13,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 201238,
+      "message_sum_output_tokens": 2797,
+      "result_record_input_tokens": 201238,
+      "result_record_output_tokens": 2797
+    },
+    "claude_snapshot_output_sum": 101,
+    "harness_seed": 2349530775,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 1,
+    "leancontext_calls_by_kind": {
+      "shell": 1
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 1
+      },
+      "by_strategy": {
+        "pytest-failures": {
+          "captures": 1,
+          "emitted_bytes": 27219,
+          "original_bytes": 29264
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 27219,
+      "events": 1,
+      "gross_bytes_avoided": 2045,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 2045,
+      "operations": {
+        "run": 1
+      },
+      "original_bytes": 29264,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 2,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 5,
+    "profile": "balanced",
+    "repetition": 1,
+    "tool_calls": 12,
+    "tool_calls_by_kind": {
+      "Bash": 4,
+      "Read": 8
+    },
+    "usage": {
+      "cache_creation_input_tokens": 28035,
+      "cached_input_tokens": 173190,
+      "input_tokens": 201238,
+      "non_cache_read_tokens": 30845,
+      "output_tokens": 2797,
+      "reasoning_output_tokens": 319,
+      "total_tokens": 204035,
+      "uncached_input_tokens": 13
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.19s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 27.0617,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 28.155833787750453,
+    "arm": "baseline",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 8,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 210795,
+      "message_sum_output_tokens": 2827,
+      "result_record_input_tokens": 210795,
+      "result_record_output_tokens": 2827
+    },
+    "claude_snapshot_output_sum": 166,
+    "harness_seed": 2349530775,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 2,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 6,
+    "profile": null,
+    "repetition": 1,
+    "tool_calls": 7,
+    "tool_calls_by_kind": {
+      "Bash": 7
+    },
+    "usage": {
+      "cache_creation_input_tokens": 23710,
+      "cached_input_tokens": 187071,
+      "input_tokens": 210795,
+      "non_cache_read_tokens": 26551,
+      "output_tokens": 2827,
+      "reasoning_output_tokens": 534,
+      "total_tokens": 213622,
+      "uncached_input_tokens": 14
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.20s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 28.7075,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 139.05895083397627,
+    "arm": "treatment",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 32911653,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 2,
+    "leancontext_calls_by_kind": {
+      "shell": 2
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 1
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 1,
+          "emitted_bytes": 1298,
+          "original_bytes": 1298
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 1298,
+      "events": 1,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {
+        "run": 1
+      },
+      "original_bytes": 1298,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 3,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 7,
+    "profile": "balanced",
+    "repetition": 1,
+    "tool_calls": 13,
+    "tool_calls_by_kind": {
+      "file_change": 3,
+      "shell": 10
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 251520,
+      "input_tokens": 279012,
+      "non_cache_read_tokens": 33397,
+      "output_tokens": 5905,
+      "reasoning_output_tokens": 839,
+      "total_tokens": 284917,
+      "uncached_input_tokens": 27492
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "177 passed in 0.21s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 139.9757,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 131.61508075427264,
+    "arm": "baseline",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 32911653,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 3,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 8,
+    "profile": null,
+    "repetition": 1,
+    "tool_calls": 16,
+    "tool_calls_by_kind": {
+      "file_change": 3,
+      "shell": 13
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 239872,
+      "input_tokens": 271752,
+      "non_cache_read_tokens": 37619,
+      "output_tokens": 5739,
+      "reasoning_output_tokens": 454,
+      "total_tokens": 277491,
+      "uncached_input_tokens": 31880
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "179 passed in 0.21s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 132.4258,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 27.498627762310207,
+    "arm": "baseline",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 47750623,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 4,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 9,
+    "profile": null,
+    "repetition": 1,
+    "tool_calls": 8,
+    "tool_calls_by_kind": {
+      "file_change": 1,
+      "shell": 7
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 121472,
+      "input_tokens": 142318,
+      "non_cache_read_tokens": 21662,
+      "output_tokens": 816,
+      "reasoning_output_tokens": 11,
+      "total_tokens": 143134,
+      "uncached_input_tokens": 20846
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.19s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 28.0515,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 28.09492230322212,
+    "arm": "treatment",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 47750623,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 2,
+    "leancontext_calls_by_kind": {
+      "shell": 2
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 2
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 1,
+          "emitted_bytes": 1298,
+          "original_bytes": 1298
+        },
+        "pytest-failures": {
+          "captures": 1,
+          "emitted_bytes": 27219,
+          "original_bytes": 30291
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 28517,
+      "events": 2,
+      "gross_bytes_avoided": 3072,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 3072,
+      "operations": {
+        "run": 2
+      },
+      "original_bytes": 31589,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 4,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 10,
+    "profile": "balanced",
+    "repetition": 1,
+    "tool_calls": 8,
+    "tool_calls_by_kind": {
+      "file_change": 1,
+      "shell": 7
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 109440,
+      "input_tokens": 141896,
+      "non_cache_read_tokens": 33306,
+      "output_tokens": 850,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 142746,
+      "uncached_input_tokens": 32456
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.20s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 28.7257,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 147.29877045704052,
+    "arm": "baseline",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 14,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 548750,
+      "message_sum_output_tokens": 19095,
+      "result_record_input_tokens": 548750,
+      "result_record_output_tokens": 19095
+    },
+    "claude_snapshot_output_sum": 121,
+    "harness_seed": 3687833973,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 5,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 11,
+    "profile": null,
+    "repetition": 1,
+    "tool_calls": 13,
+    "tool_calls_by_kind": {
+      "Bash": 9,
+      "Edit": 1,
+      "Read": 1,
+      "Write": 2
+    },
+    "usage": {
+      "cache_creation_input_tokens": 48920,
+      "cached_input_tokens": 499807,
+      "input_tokens": 548750,
+      "non_cache_read_tokens": 68038,
+      "output_tokens": 19095,
+      "reasoning_output_tokens": 3250,
+      "total_tokens": 567845,
+      "uncached_input_tokens": 23
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 39
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "225 passed in 0.31s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 148.7365,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 170.80104775400832,
+    "arm": "treatment",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 16,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 733625,
+      "message_sum_output_tokens": 21522,
+      "result_record_input_tokens": 733625,
+      "result_record_output_tokens": 21522
+    },
+    "claude_snapshot_output_sum": 138,
+    "harness_seed": 3687833973,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 1,
+    "leancontext_calls_by_kind": {
+      "shell": 1
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 1
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 1,
+          "emitted_bytes": 1534,
+          "original_bytes": 1534
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 1534,
+      "events": 1,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {
+        "run": 1
+      },
+      "original_bytes": 1534,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 5,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 12,
+    "profile": "balanced",
+    "repetition": 1,
+    "tool_calls": 15,
+    "tool_calls_by_kind": {
+      "Bash": 10,
+      "Edit": 2,
+      "Read": 1,
+      "Write": 2
+    },
+    "usage": {
+      "cache_creation_input_tokens": 53862,
+      "cached_input_tokens": 679734,
+      "input_tokens": 733625,
+      "non_cache_read_tokens": 75413,
+      "output_tokens": 21522,
+      "reasoning_output_tokens": 4563,
+      "total_tokens": 755147,
+      "uncached_input_tokens": 29
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 44
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "233 passed in 0.29s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 172.2772,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 166.3528409609571,
+    "arm": "baseline",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 15,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 562958,
+      "message_sum_output_tokens": 21586,
+      "result_record_input_tokens": 562958,
+      "result_record_output_tokens": 21586
+    },
+    "claude_snapshot_output_sum": 117,
+    "harness_seed": 4257805914,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 0,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 1,
+    "profile": null,
+    "repetition": 2,
+    "tool_calls": 14,
+    "tool_calls_by_kind": {
+      "Bash": 12,
+      "Write": 2
+    },
+    "usage": {
+      "cache_creation_input_tokens": 48789,
+      "cached_input_tokens": 514144,
+      "input_tokens": 562958,
+      "non_cache_read_tokens": 70400,
+      "output_tokens": 21586,
+      "reasoning_output_tokens": 4121,
+      "total_tokens": 584544,
+      "uncached_input_tokens": 25
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 42
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "236 passed in 0.31s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 167.8115,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 156.21776047395542,
+    "arm": "treatment",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 13,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 537282,
+      "message_sum_output_tokens": 20129,
+      "result_record_input_tokens": 537282,
+      "result_record_output_tokens": 20129
+    },
+    "claude_snapshot_output_sum": 124,
+    "harness_seed": 4257805914,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 2,
+    "leancontext_calls_by_kind": {
+      "shell": 2
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 2
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 2,
+          "emitted_bytes": 752,
+          "original_bytes": 752
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 752,
+      "events": 2,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {
+        "run": 2
+      },
+      "original_bytes": 752,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 0,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 2,
+    "profile": "balanced",
+    "repetition": 2,
+    "tool_calls": 12,
+    "tool_calls_by_kind": {
+      "Bash": 9,
+      "Edit": 1,
+      "Write": 2
+    },
+    "usage": {
+      "cache_creation_input_tokens": 44266,
+      "cached_input_tokens": 492991,
+      "input_tokens": 537282,
+      "non_cache_read_tokens": 64420,
+      "output_tokens": 20129,
+      "reasoning_output_tokens": 3441,
+      "total_tokens": 557411,
+      "uncached_input_tokens": 25
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 47
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "240 passed in 0.30s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 157.7166,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 119.20767992688343,
+    "arm": "treatment",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 17,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 686701,
+      "message_sum_output_tokens": 15040,
+      "result_record_input_tokens": 686701,
+      "result_record_output_tokens": 15040
+    },
+    "claude_snapshot_output_sum": 212,
+    "harness_seed": 1153173508,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 1,
+    "leancontext_calls_by_kind": {
+      "shell": 1
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 1
+      },
+      "by_strategy": {
+        "pytest-failures": {
+          "captures": 1,
+          "emitted_bytes": 1422,
+          "original_bytes": 1283
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 1422,
+      "events": 1,
+      "gross_bytes_avoided": -139,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": -139,
+      "operations": {
+        "run": 1
+      },
+      "original_bytes": 1283,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 1,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 3,
+    "profile": "balanced",
+    "repetition": 2,
+    "tool_calls": 16,
+    "tool_calls_by_kind": {
+      "Bash": 15,
+      "Write": 1
+    },
+    "usage": {
+      "cache_creation_input_tokens": 43350,
+      "cached_input_tokens": 643321,
+      "input_tokens": 686701,
+      "non_cache_read_tokens": 58420,
+      "output_tokens": 15040,
+      "reasoning_output_tokens": 2462,
+      "total_tokens": 701741,
+      "uncached_input_tokens": 30
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "186 passed in 0.21s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 120.1313,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 103.76074824063107,
+    "arm": "baseline",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 12,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 512433,
+      "message_sum_output_tokens": 13384,
+      "result_record_input_tokens": 512433,
+      "result_record_output_tokens": 13384
+    },
+    "claude_snapshot_output_sum": 134,
+    "harness_seed": 1153173508,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 1,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 4,
+    "profile": null,
+    "repetition": 2,
+    "tool_calls": 11,
+    "tool_calls_by_kind": {
+      "Bash": 8,
+      "Edit": 1,
+      "Read": 1,
+      "Write": 1
+    },
+    "usage": {
+      "cache_creation_input_tokens": 48355,
+      "cached_input_tokens": 464057,
+      "input_tokens": 512433,
+      "non_cache_read_tokens": 61760,
+      "output_tokens": 13384,
+      "reasoning_output_tokens": 2107,
+      "total_tokens": 525817,
+      "uncached_input_tokens": 21
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "189 passed in 0.22s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 104.6053,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 133.2725797551684,
+    "arm": "baseline",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 631003462,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 2,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 5,
+    "profile": null,
+    "repetition": 2,
+    "tool_calls": 13,
+    "tool_calls_by_kind": {
+      "file_change": 3,
+      "shell": 10
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 340608,
+      "input_tokens": 376847,
+      "non_cache_read_tokens": 41929,
+      "output_tokens": 5690,
+      "reasoning_output_tokens": 723,
+      "total_tokens": 382537,
+      "uncached_input_tokens": 36239
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "181 passed in 0.21s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 134.1033,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 147.04369497206062,
+    "arm": "treatment",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 631003462,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 1,
+    "leancontext_calls_by_kind": {
+      "shell": 1
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {},
+      "by_strategy": {},
+      "deduplicated_events": 0,
+      "emitted_bytes": 0,
+      "events": 0,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {},
+      "original_bytes": 0,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 2,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 6,
+    "profile": "balanced",
+    "repetition": 2,
+    "tool_calls": 13,
+    "tool_calls_by_kind": {
+      "file_change": 3,
+      "shell": 10
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 296960,
+      "input_tokens": 331347,
+      "non_cache_read_tokens": 40992,
+      "output_tokens": 6605,
+      "reasoning_output_tokens": 713,
+      "total_tokens": 337952,
+      "uncached_input_tokens": 34387
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_tests": {
+          "ok": true,
+          "summary": "180 passed in 0.21s"
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "9 passed in 0.05s"
+        },
+        "impact_report": {
+          "ok": true
+        },
+        "no_float_money": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 147.9488,
+    "warnings": [],
+    "workload": "explore"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 28.730501170270145,
+    "arm": "treatment",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 2437797491,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 2,
+    "leancontext_calls_by_kind": {
+      "shell": 2
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 2
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 1,
+          "emitted_bytes": 1298,
+          "original_bytes": 1298
+        },
+        "pytest-failures": {
+          "captures": 1,
+          "emitted_bytes": 27219,
+          "original_bytes": 30291
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 28517,
+      "events": 2,
+      "gross_bytes_avoided": 3072,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 3072,
+      "operations": {
+        "run": 2
+      },
+      "original_bytes": 31589,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 3,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 7,
+    "profile": "balanced",
+    "repetition": 2,
+    "tool_calls": 6,
+    "tool_calls_by_kind": {
+      "file_change": 1,
+      "shell": 5
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 99200,
+      "input_tokens": 133499,
+      "non_cache_read_tokens": 35109,
+      "output_tokens": 810,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 134309,
+      "uncached_input_tokens": 34299
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.20s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 29.3983,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 24.153802718035877,
+    "arm": "baseline",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 2437797491,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 3,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 8,
+    "profile": null,
+    "repetition": 2,
+    "tool_calls": 8,
+    "tool_calls_by_kind": {
+      "file_change": 1,
+      "shell": 7
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 121984,
+      "input_tokens": 143571,
+      "non_cache_read_tokens": 22286,
+      "output_tokens": 699,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 144270,
+      "uncached_input_tokens": 21587
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.19s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 24.7154,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 236.84866481274366,
+    "arm": "treatment",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 3530808745,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 3,
+    "leancontext_calls_by_kind": {
+      "shell": 3
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 2
+      },
+      "by_strategy": {
+        "plain-small": {
+          "captures": 2,
+          "emitted_bytes": 2908,
+          "original_bytes": 2908
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 2908,
+      "events": 2,
+      "gross_bytes_avoided": 0,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 0,
+      "operations": {
+        "run": 2
+      },
+      "original_bytes": 2908,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 4,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 9,
+    "profile": "balanced",
+    "repetition": 2,
+    "tool_calls": 13,
+    "tool_calls_by_kind": {
+      "file_change": 5,
+      "shell": 8
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 318848,
+      "input_tokens": 346720,
+      "non_cache_read_tokens": 38845,
+      "output_tokens": 10973,
+      "reasoning_output_tokens": 2851,
+      "total_tokens": 357693,
+      "uncached_input_tokens": 27872
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 15
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "200 passed in 0.38s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 238.3779,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 198.7700403276831,
+    "arm": "baseline",
+    "audit_sources": [
+      "codex_exec"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": null,
+    "claude_result_crosscheck": null,
+    "claude_snapshot_output_sum": null,
+    "harness_seed": 3530808745,
+    "host": "codex",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 4,
+    "mcp_servers": null,
+    "passed": true,
+    "position_in_host_queue": 10,
+    "profile": null,
+    "repetition": 2,
+    "tool_calls": 15,
+    "tool_calls_by_kind": {
+      "file_change": 4,
+      "shell": 11
+    },
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cached_input_tokens": 273920,
+      "input_tokens": 299515,
+      "non_cache_read_tokens": 34706,
+      "output_tokens": 9111,
+      "reasoning_output_tokens": 1544,
+      "total_tokens": 308626,
+      "uncached_input_tokens": 25595
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "agent_wrote_tests": {
+          "ok": true,
+          "test_functions": 13
+        },
+        "ci_check": {
+          "ok": true,
+          "summary": [
+            "197 passed in 0.37s",
+            "0 static problem(s)"
+          ]
+        },
+        "hidden_tests": {
+          "ok": true,
+          "summary": "13 passed in 0.05s"
+        },
+        "pristine_tests": {
+          "ok": true,
+          "summary": "167 passed in 0.18s"
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 200.2148,
+    "warnings": [],
+    "workload": "implement"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 29.26477250782773,
+    "arm": "treatment",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": null,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 10,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 278380,
+      "message_sum_output_tokens": 2883,
+      "result_record_input_tokens": 278380,
+      "result_record_output_tokens": 2883
+    },
+    "claude_snapshot_output_sum": 123,
+    "harness_seed": 4080518507,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 1,
+    "leancontext_calls_by_kind": {
+      "shell": 1
+    },
+    "leancontext_recall_calls": 0,
+    "ledger": {
+      "automatic_baseline_events": 0,
+      "by_profile": {
+        "balanced": 1
+      },
+      "by_strategy": {
+        "pytest-failures": {
+          "captures": 1,
+          "emitted_bytes": 27219,
+          "original_bytes": 29264
+        }
+      },
+      "deduplicated_events": 0,
+      "emitted_bytes": 27219,
+      "events": 1,
+      "gross_bytes_avoided": 2045,
+      "incomplete_captures": 0,
+      "net_bytes_avoided": 2045,
+      "operations": {
+        "run": 1
+      },
+      "original_bytes": 29264,
+      "recovery_bytes": 0,
+      "recovery_calls": 0,
+      "source_context": {
+        "captures": 0,
+        "emitted_bytes": 0,
+        "net_bytes_avoided": 0,
+        "original_bytes": 0,
+        "recovery_calls": 0
+      }
+    },
+    "manifest_index": 5,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 11,
+    "profile": "balanced",
+    "repetition": 2,
+    "tool_calls": 9,
+    "tool_calls_by_kind": {
+      "Bash": 9
+    },
+    "usage": {
+      "cache_creation_input_tokens": 22825,
+      "cached_input_tokens": 255536,
+      "input_tokens": 278380,
+      "non_cache_read_tokens": 25727,
+      "output_tokens": 2883,
+      "reasoning_output_tokens": 395,
+      "total_tokens": 281263,
+      "uncached_input_tokens": 19
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.20s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 29.904,
+    "warnings": [],
+    "workload": "debug"
+  },
+  {
+    "agent_exit": 0,
+    "agent_seconds": 22.880131422076374,
+    "arm": "baseline",
+    "audit_sources": [
+      "claude_result"
+    ],
+    "baseline_ledger_events": 0,
+    "blocked": null,
+    "capture_incomplete": false,
+    "claude_num_turns": 7,
+    "claude_result_crosscheck": {
+      "agrees": true,
+      "message_sum_input_tokens": 184300,
+      "message_sum_output_tokens": 2222,
+      "result_record_input_tokens": 184300,
+      "result_record_output_tokens": 2222
+    },
+    "claude_snapshot_output_sum": 68,
+    "harness_seed": 4080518507,
+    "host": "claude",
+    "leak_flags": [],
+    "leancontext_calls": 0,
+    "leancontext_calls_by_kind": {},
+    "leancontext_recall_calls": 0,
+    "ledger": null,
+    "manifest_index": 5,
+    "mcp_servers": [],
+    "passed": true,
+    "position_in_host_queue": 12,
+    "profile": null,
+    "repetition": 2,
+    "tool_calls": 6,
+    "tool_calls_by_kind": {
+      "Bash": 6
+    },
+    "usage": {
+      "cache_creation_input_tokens": 17895,
+      "cached_input_tokens": 166391,
+      "input_tokens": 184300,
+      "non_cache_read_tokens": 20131,
+      "output_tokens": 2222,
+      "reasoning_output_tokens": 308,
+      "total_tokens": 186522,
+      "uncached_input_tokens": 14
+    },
+    "usage_complete": true,
+    "verification": {
+      "checks": {
+        "pristine_and_hidden_tests": {
+          "ok": true,
+          "summary": "173 passed in 0.19s"
+        },
+        "tests_untouched": {
+          "ok": true
+        }
+      },
+      "passed": true
+    },
+    "verify_exit": 0,
+    "wall_seconds": 23.4186,
+    "warnings": [],
+    "workload": "debug"
+  }
+]

@@ -1,6 +1,6 @@
 # v0.5.1 frontier-model CLI benchmarks
 
-Status: **historical v0.5.0 measurements, published with v0.5.1.** The corrected v0.5.1 integration has not yet been measured in authenticated CLI trials.
+Status: **historical v0.5.0 measurements, published with v0.5.1.** The v0.5.1 integration was measured afterwards in a repeat study: see [FRONTIER_BENCHMARKS_0.5.1.md](FRONTIER_BENCHMARKS_0.5.1.md) (no demonstrated saving).
 
 This report measures whether LeanContext v0.5.0 (balanced profile) reduces the
 provider tokens that real, authenticated Claude Code and Codex CLI sessions
