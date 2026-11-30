@@ -19,7 +19,7 @@ class TreatmentSelectionTests(unittest.TestCase):
         self.assertIn('{treatment_args}', m['agent_argv'])
         self.assertIn('treatment_argv', m)
         self.assertNotIn('mcp', m)
-        self.assertTrue(m['treatment_launcher'][1].endswith('leancontext-0.5.0/leancontext.pyz'))
+        self.assertEqual(Path(m['treatment_launcher'][1]).parts[-2:], ('leancontext-0.5.0', 'leancontext.pyz'))
 
     def test_v051_is_wrapper_only_with_identical_arm_argv(self):
         for host in ('codex', 'claude'):
@@ -27,7 +27,7 @@ class TreatmentSelectionTests(unittest.TestCase):
             self.assertNotIn('{treatment_args}', m['agent_argv'])
             self.assertNotIn('treatment_argv', m)
             self.assertIs(m['mcp'], False)
-            self.assertTrue(m['treatment_launcher'][1].endswith('leancontext-0.5.1/leancontext.pyz'))
+            self.assertEqual(Path(m['treatment_launcher'][1]).parts[-2:], ('leancontext-0.5.1', 'leancontext.pyz'))
             json.dumps(m)
 
 
